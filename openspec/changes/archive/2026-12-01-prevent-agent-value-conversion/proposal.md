@@ -24,7 +24,7 @@ None.
 
 ### Modified Capabilities
 
-- `data-query-agent-response`: the system message carrying the fetched data notes rounding and full-precision attachments ("Fetched data reaches the model in a system message"); the agent cites the retrieved values unconverted and with their unit (new requirement).
+- `data-query-agent-response`: the system message carrying the fetched data notes rounding and full-precision attachments ("Rounded values point to full-precision attachments", new requirement); the agent cites the retrieved values unconverted and with their unit ("Agent cites retrieved values unconverted", new requirement).
 
 ## Impact
 

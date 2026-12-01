@@ -125,11 +125,14 @@ A dataset block SHALL carry a `View data in explorer` link after its execution r
 - **THEN** the agent's response is the `noData` text
 
 ### Requirement: Fetched data reaches the model in a system message
-After each agent step that called Data Query, the fetched data of that step's calls SHALL be added to the agent history as one system message, responses for the same dataset merged into one block. Each block SHALL hold the data as TSV in `<DATA>` tags, in the values the dataset config transforms for the LLM, with columns prefixed `DIMENSION:` or `ATTRIBUTE:` and coded columns split into `_ID` and `_Name`, and SHALL tell the model the user sees the data in the UI and to cite exact values. When the dataset config rounds the values (`decimalPlaces`), the block SHALL also tell the model to how many decimal places they are rounded, that the data attachments shown to the user contain the raw data with full precision, and to point the user to them instead of adding digits or trailing zeros when asked for more precision. Rationale: asked for more decimals, the model otherwise pads the rounded values with zeros.
+After each agent step that called Data Query, the fetched data of that step's calls SHALL be added to the agent history as one system message, responses for the same dataset merged into one block. Each block SHALL hold the data as TSV in `<DATA>` tags, in the values the dataset config transforms for the LLM, with columns prefixed `DIMENSION:` or `ATTRIBUTE:` and coded columns split into `_ID` and `_Name`, and SHALL tell the model the user sees the data in the UI and to cite exact values.
 
 #### Scenario: One dataset fetched
 - **WHEN** a Data Query call returns a table for `STAT:EXR`
 - **THEN** the next system message carries that table as TSV between `<DATA>` and `</DATA>`
+
+### Requirement: Rounded values point to full-precision attachments
+When the dataset config rounds the values (`decimalPlaces`), the dataset's block in the data system message SHALL tell the model to how many decimal places they are rounded, that the data attachments shown to the user contain the raw data with full precision, and to point the user to them instead of adding digits or trailing zeros when asked for more precision. Rationale: asked for more decimals, the model otherwise pads the rounded values with zeros.
 
 #### Scenario: Rounded values
 - **WHEN** the `STAT:CPI` dataset config sets `decimalPlaces` to 3 and a Data Query call returns a table for it
