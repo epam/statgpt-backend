@@ -166,6 +166,12 @@ class DataResponse(ABC):
 
     @property
     @abstractmethod
+    def llm_decimal_places(self) -> int | None:
+        """Decimal places the values of the `llm_*` dataframes are rounded to, `None` when they are
+        not rounded."""
+
+    @property
+    @abstractmethod
     def is_empty(self) -> bool:
         """Whether the response carries no observations.
 

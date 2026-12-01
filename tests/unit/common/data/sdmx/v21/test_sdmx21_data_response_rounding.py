@@ -160,6 +160,13 @@ def test_no_decimal_places_keeps_full_precision() -> None:
     assert response.llm_visual_dataframe.iloc[0]["2020"] == 0.9431918
 
 
+@pytest.mark.parametrize("decimal_places", [None, 0, 3])
+def test_llm_decimal_places_reports_the_configured_rounding(decimal_places: int | None) -> None:
+    response = _response([0.9431918], ["2020"], decimal_places=decimal_places)
+
+    assert response.llm_decimal_places == decimal_places
+
+
 def test_plotly_grid_shows_full_precision(response: Sdmx21DataResponse) -> None:
     grid = response.plotly_grid
     assert grid is not None
