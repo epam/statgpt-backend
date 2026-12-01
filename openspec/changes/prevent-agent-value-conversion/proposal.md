@@ -11,8 +11,8 @@ Issue #847, a follow-up to #793 (values the model reads are rounded to the datas
 ## What Changes
 
 - The Supreme Agent prompt (`supreme_agent.yaml`) will forbid converting values to other units or scales, e.g. between percentages, fractions and shares or between thousands and millions, as part of the "No Calculations" section, with an example of declining a percent-to-fraction request.
-- The "Data Presentation" section will require citing values exactly as the tools return them, always with their unit (keeping the `%` sign), and never adding digits or trailing zeros.
-- When a dataset's values are rounded (`decimalPlaces` set), the system message that carries the fetched data will tell the agent how many decimal places they are rounded to, that the data attachments shown to the user contain the raw data with full precision, and to point the user there instead of adding digits. Datasets without rounding get no note.
+- The "Data Presentation" section will require citing values exactly as the tools return them, always with their unit (keeping the `%` sign).
+- When a dataset's values are rounded (`decimalPlaces` set), the system message that carries the fetched data will tell the agent how many decimal places they are rounded to, that the data attachments shown to the user contain the raw data with full precision, and to point the user there instead of adding digits or trailing zeros. Datasets without rounding get no note.
 
 The prompt changes are prompt-only; no code check enforces them.
 

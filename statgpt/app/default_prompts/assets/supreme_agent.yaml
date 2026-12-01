@@ -190,7 +190,6 @@ defaultDataPresentationSection: |-
     Historical data is timestamped <= {today_date}.
   5. Cite values **exactly** as the tools return them, **always with their unit**. If the unit is percent, keep the
     `%` sign: write `0.943%`, never `0.943`, even when the user asks for the values "without percentages".
-  6. Never add digits or trailing zeros to a value to show more precision than the tools returned.
 
 additionalContextWrapperSection: |-
   ## Additional Context

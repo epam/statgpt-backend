@@ -24,11 +24,11 @@ See `proposal.md` for the failures. The relevant parts as they work today:
 ### D1. Conversions belong to "No Calculations"
 Add rule 8 to `defaultNoCalculationsSection`: do not convert values to other units or scales, since a conversion is a calculation too. Add query example 4 showing the agent declining a percent-to-fraction request and citing the value in percent. Alternative: a guardrail. Rejected: the agent prompt already owns the no-calculations rule, so extending it keeps one source of truth.
 
-### D2. Units and precision belong to "Data Presentation"
-Add rules 5 and 6 to `defaultDataPresentationSection`: cite values exactly as returned and always with their unit, keeping the `%` sign even when the user asks for values "without percentages"; never add digits or trailing zeros. The `%` example is explicit because dropping the sign is the most harmful failure: the number stays, so the user cannot tell it is wrong.
+### D2. Units belong to "Data Presentation"
+Add rule 5 to `defaultDataPresentationSection`: cite values exactly as returned and always with their unit, keeping the `%` sign even when the user asks for values "without percentages". The rule against adding digits or trailing zeros lives only in the note of D3, so the prompt and the note do not repeat it. The `%` example is explicit because dropping the sign is the most harmful failure: the number stays, so the user cannot tell it is wrong.
 
 ### D3. Full-precision note in the data system message, only when rounded
-Append a note to the dataset's block in the system message: the values are rounded to N decimal places, the data attachments shown to the user contain the raw data with full precision, and the agent should point the user there instead of adding digits. Alternative: a standing instruction in the agent prompt. Rejected: the note sits next to the data it describes, and is only sent when it applies.
+Append a note to the dataset's block in the system message: the values are rounded to N decimal places, the data attachments shown to the user contain the raw data with full precision, and the agent should point the user there instead of adding digits. Alternative: a standing instruction in the agent prompt, alone or next to the note. Rejected: the note sits next to the data it describes and is only sent when it applies; repeating it in the prompt adds nothing.
 
 To know whether the values were rounded, `DataResponse` gets an abstract `llm_decimal_places` property (the decimal places the `llm_*` frames are rounded to, `None` when they are not). `Sdmx21DataResponse` returns its dataset config's `decimal_places` and uses the property for its own rounding, so the note and the rounding cannot disagree.
 

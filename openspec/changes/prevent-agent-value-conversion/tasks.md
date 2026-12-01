@@ -3,7 +3,7 @@
 ## 1. Prompt rules (prompt only)
 
 - [x] 1.1 Add rule 8 (no unit or scale conversions) and query example 4 (declining a percent-to-fraction request) to `defaultNoCalculationsSection` in `statgpt/app/default_prompts/assets/supreme_agent.yaml` per design D1.
-- [x] 1.2 Add rules 5 (cite values exactly, with their unit, keeping the `%` sign) and 6 (no added digits or trailing zeros) to `defaultDataPresentationSection` per design D2. Keep the section free of new `{}` placeholders, since it is rendered as a template.
+- [x] 1.2 Add rule 5 (cite values exactly, with their unit, keeping the `%` sign) to `defaultDataPresentationSection` per design D2. Keep the section free of new `{}` placeholders, since it is rendered as a template.
 
 ## 2. Full-precision note in the data system message
 
