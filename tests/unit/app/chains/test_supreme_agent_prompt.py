@@ -98,7 +98,12 @@ def test_deep_research_section_does_not_change_the_users_query():
     section = supreme_agent_default_prompts.deep_research_section
 
     assert "**Do not change the user's query.**" in section
-    assert "The only change you may make is to replace the user's references" in section
+    # Resolving references is required, not optional: a literal reading must not pass on
+    # "that indicator" to Deep Research, which does not see the chat.
+    assert "with one required change: replace each of the user's references" in section
+    assert '"research what drives that indicator" as "research' in section
+    # A whole request can be a reference too: "do the same for X" repeats the earlier request.
+    assert '"do the same for Italy" as "analyse inflation in Italy since 2020"' in section
     assert "short question into a longer one." in section
     assert "Deep Research extends the request in its own plan" in section
     assert '"Analyse the drivers of inflation in Europe since 2020" as written' in section

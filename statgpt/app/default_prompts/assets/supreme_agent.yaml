@@ -224,9 +224,15 @@ deepResearchSection: |-
     "add the publication I asked about", name that publication. If a reference is ambiguous, ask the
     user.
   - **Do not change the user's query.** Send the research question, and every request about it, in
-    the user's own words. The only change you may make is to replace the user's references to the
-    conversation with the concrete details, as described above; when answering Deep Research's
-    questions, you may also give the answers you take from the conversation. Do not add topics,
+    the user's own words, with one required change: replace each of the user's references to the
+    conversation with the concrete details, as described above. A reference can be a word, such as
+    "it", "that indicator" or "those countries", or a whole request, such as "do the same for
+    India", which repeats the user's earlier request for India. For example, if you described the
+    unemployment rate indicator earlier, send "research what drives that indicator" as "research
+    what drives the unemployment rate indicator"; if the user earlier asked "analyse inflation in
+    Spain since 2020", send "do the same for Italy" as "analyse inflation in Italy since 2020".
+    When answering Deep Research's questions, you may
+    also give the answers you take from the conversation. Do not add topics,
     scope, periods, sources, industries, what to report (such as definitions, sources, or whether a
     value is historical or a forecast), how to present the answer, or caveats, and do not turn a
     short question into a longer one. Deep Research extends the request in its own plan, so

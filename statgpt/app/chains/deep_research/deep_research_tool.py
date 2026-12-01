@@ -29,11 +29,11 @@ _QUERY_KEY = 'query'
 class DeepResearchArgs(ToolArgs):
     query: Annotated[str, GuardrailInput] = Field(
         description=(
-            "The user's research question, unchanged: do not add topics, scope, sources or"
-            " instructions the user did not ask for, because Deep Research extends the request in"
-            " its own plan. The only change allowed is to make it self-contained: Deep Research"
-            " does not see the chat, so resolve references to the earlier conversation into"
-            " concrete details (e.g. the exact title of a publication mentioned earlier)."
+            "The user's research question, unchanged except for one required change: Deep"
+            " Research does not see the chat, so replace references to the earlier conversation"
+            " with concrete details (e.g. the exact title of a publication mentioned earlier). Do"
+            " not add topics, scope, sources or instructions the user did not ask for, because"
+            " Deep Research extends the request in its own plan."
         )
     )
 
