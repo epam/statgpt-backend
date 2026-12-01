@@ -91,3 +91,17 @@ def test_deep_research_section_resolves_references_from_the_conversation():
     assert "**Make every message to Deep Research self-contained.**" in section
     assert "including earlier turns, with the concrete details" in section
     assert '"add the publication I asked about", name that publication.' in section
+
+
+def test_deep_research_section_does_not_change_the_users_query():
+    """The agent passes the request on unchanged: Deep Research extends it in its own plan (#850)."""
+    section = supreme_agent_default_prompts.deep_research_section
+
+    assert "**Do not change the user's query.**" in section
+    assert "The only change you may make is to replace the user's references" in section
+    assert "short question into a longer one." in section
+    assert "Deep Research extends the request in its own plan" in section
+    assert '"Analyse the drivers of inflation in Europe since 2020" as written' in section
+    assert "**Never invent** answers or details" in section
+    # The old permission invited the agent to rewrite the question.
+    assert "rephrase or combine" not in section
