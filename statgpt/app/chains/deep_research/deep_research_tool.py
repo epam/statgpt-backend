@@ -45,11 +45,12 @@ class ResumeDeepResearchArgs(ToolArgs):
         description=(
             "The message to send to the active Deep Research session: the user's answers to its"
             " clarifying questions (answered from context where possible), their approval of the"
-            " plan, or their requested changes to the query or plan, in the user's own words. Do"
-            " not add topics, scope, sources or instructions the user did not ask for. Make it"
-            " self-contained: Deep Research does not see the chat, so resolve references to the"
-            " earlier conversation into concrete details (e.g. the exact title of a publication"
-            " mentioned earlier)."
+            " plan, or their requested changes to the query or plan and questions about them. Write"
+            " it in the user's own words and add nothing of your own: no answer to a question of"
+            " the user's, no comment, and no copy of the query or plan, which Deep Research keeps"
+            " itself. Deep Research does not see the chat, so resolve references to the earlier"
+            " conversation into concrete details (e.g. the exact title of a publication mentioned"
+            " earlier)."
         )
     )
 
