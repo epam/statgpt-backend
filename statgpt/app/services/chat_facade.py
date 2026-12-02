@@ -61,7 +61,21 @@ _DEEP_RESEARCH_TITLE = "Deep research"
 
 
 _CONTINUE_BUTTON_FIELD = "button"
-_CONTINUE_BUTTON = Button(const="continue", title="Continue", submit=True, populateText="Continue")
+
+
+@dataclass
+class _ErrorActionButton(Button[str]):
+    """A button offered after an error: `isErrorAction` tells DIAL Chat to show it next to the error message."""
+
+    def schema(self) -> dict:
+        schema = super().schema()
+        schema["dial:widgetOptions"]["isErrorAction"] = True
+        return schema
+
+
+_CONTINUE_BUTTON = _ErrorActionButton(
+    const="continue", title="Continue", submit=True, populateText="Continue"
+)
 
 
 def build_message_form_schema(

@@ -110,6 +110,7 @@ def test_button_only_schema() -> None:
             "confirmationMessage": None,
             "populateText": "Continue",
             "submit": True,
+            "isErrorAction": True,
         },
     }
 

@@ -72,11 +72,15 @@ The rate-limit DIAL error SHALL carry `underlying_deployment`, the deployment id
 - **THEN** the error carries `underlying_deployment` = `gpt-4.1` and the deployment's original error body
 
 ### Requirement: Continue button after a rate limit
-A streamed turn that ends with a rate-limit DIAL error and has something to continue (see "A turn has something to continue") SHALL carry, in its message's `form_schema`, a `button` property with a single submit button titled "Continue". The button SHALL send the user message "Continue".
+A streamed turn that ends with a rate-limit DIAL error and has something to continue (see "A turn has something to continue") SHALL carry, in its message's `form_schema`, a `button` property with a single submit button titled "Continue". The button SHALL send the user message "Continue". Its `dial:widgetOptions` SHALL carry `isErrorAction: true`, which tells DIAL Chat to show the button next to the error message, in the error block, rather than with the regular message buttons.
 
 #### Scenario: Button next to the error
 - **WHEN** a streamed turn runs a data query, streams part of an answer and then fails with a rate limit from the Supreme Agent's model
 - **THEN** the response carries the partial answer, a `form_schema` with the "Continue" button, and then the rate-limit error
+
+#### Scenario: Button marked as an error action
+- **WHEN** a turn carries the "Continue" button
+- **THEN** the button's `dial:widgetOptions` has `isErrorAction` = `true`, and no other button has it
 
 ### Requirement: The Continue button doesn't depend on Deep Research
 The "Continue" button SHALL NOT depend on Deep Research: where Deep Research is unavailable to the caller, the `form_schema` SHALL hold only the button; where the Deep Research toggle is shown, the same `form_schema` SHALL keep the `deep_research` control next to the button.
