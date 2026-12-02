@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Messages to Deep Research are not enriched
-The agent SHALL NOT change the user's query: beyond resolving references and answering Deep Research's questions from context, it SHALL NOT add topics, scope, sources, output fields or instructions, nor expand a short question. Enrichment SHALL stay in Deep Research, which extends the request in its plan and has evals for it; otherwise the request is extended in two places, both needing tuning to fix one plan.
+The agent SHALL NOT change the user's query: beyond replacing references with what they refer to and answering Deep Research's questions from context, it SHALL NOT add topics, scope, sources, output fields or instructions, nor expand a short question. Enrichment SHALL stay in Deep Research, which extends the request in its plan and has evals for it; otherwise the request is extended in two places, both needing tuning to fix one plan.
 
 #### Scenario: Broad analysis request
 - **WHEN** the user turns Deep Research on and writes "please perform analysis of China economic development in 2024"
@@ -20,7 +20,7 @@ The agent SHALL NOT change the user's query: beyond resolving references and ans
 ## MODIFIED Requirements
 
 ### Requirement: Messages to Deep Research use the conversation context
-Deep Research sees only the research question and the messages the agent sends it, not the chat. The agent SHALL therefore make the research question and every resume message self-contained: it SHALL resolve the user's references to the conversation, including turns from before Deep Research mode was turned on, into concrete details. Resolving a reference SHALL replace only the reference and add nothing else. When a reference could mean more than one thing, the agent SHALL ask the user instead of guessing.
+Deep Research sees only the research question and the messages the agent sends it, not the chat. The agent SHALL therefore make the research question and every resume message self-contained: it SHALL resolve the user's references to the conversation, including turns from before Deep Research mode was turned on, into concrete details. When a reference could mean more than one thing, the agent SHALL ask the user instead of guessing.
 
 #### Scenario: Plan change refers to an earlier answer
 - **WHEN** the user asked about a publication before turning Deep Research on, the agent named it "Global Outlook 2026", and, with a plan awaiting approval, the user writes "add the publication I asked about to the list"
