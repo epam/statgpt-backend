@@ -11,7 +11,13 @@ from statgpt.common.utils.media_types import MediaTypes
 
 from .auditable import Auditable
 from .base import BaseYamlModel, DbDefaultBase
-from .enums import ChannelIndexStatusScope, LocaleEnum, McpResourceTypes, PreprocessingStatusEnum
+from .enums import (
+    ChannelIndexStatusScope,
+    LocaleEnum,
+    McpResourceTypes,
+    PreprocessingStatusEnum,
+    ToolTypes,
+)
 from .model_config import LLMModelConfig
 from .onboarding import OnboardingConfig
 from .tools import (
@@ -27,6 +33,7 @@ from .tools import (
     DeepResearchTool,
     DiscoveryDatasetsTool,
     FileRagTool,
+    MetadataOnlyDatasetsTool,
     PlainContentTool,
     SdmxQueryAppTool,
     TermDefinitionsTool,
@@ -48,9 +55,10 @@ class SupremeAgentConfig(BaseYamlModel):
         default_factory=list,
     )
     max_agent_iterations: int = Field(
-        default=5,
+        default=7,
         description=(
             "The maximum number of tool calling iterations the chatbot can perform in a single response."
+            " Leaves room to page through a tool's results and still answer."
         ),
     )
     llm_model_config: LLMModelConfig = Field(
@@ -357,6 +365,13 @@ class ChannelConfig(BaseYamlModel):
     available_terms: AvailableTermsTool | None = Field(None)
     data_query: DataQueryTool | None = Field(default=None)
     file_rag: FileRagTool | None = Field(None)
+    metadata_only_datasets: MetadataOnlyDatasetsTool | None = Field(
+        default=None,
+        description=(
+            "Lists one agency's metadata-only (discovery, Grade C) datasets, page by page."
+            " Offered only while the `discovery_datasets` lookup is enabled."
+        ),
+    )
     plain_content: PlainContentTool | None = Field(None)
     sdmx_query_app: SdmxQueryAppTool | None = Field(None)
     datasets_metadata_app: DatasetsMetadataAppTool | None = Field(None)
@@ -384,6 +399,7 @@ class ChannelConfig(BaseYamlModel):
             'available_terms',
             'data_query',
             'file_rag',
+            'metadata_only_datasets',
             'plain_content',
             'sdmx_query_app',
             'datasets_metadata_app',
@@ -398,6 +414,10 @@ class ChannelConfig(BaseYamlModel):
             getattr(self, field) for field in self.tool_fields if getattr(self, field) is not None
         ]
         tools = [tool for tool in tools if tool.enabled]
+        if not self.is_discovery_lookup_available:
+            # Metadata-only datasets surface in chat only through the discovery lookup, so the
+            # tool listing them is withdrawn together with it.
+            tools = [tool for tool in tools if tool.type != ToolTypes.METADATA_ONLY_DATASETS]
         return tools
 
     @property

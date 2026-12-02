@@ -565,6 +565,18 @@ class ChannelServiceFacade:
                 session, session_lock=None
             ).get_published_counts_by_agency(self._channel.id)
 
+    async def get_published_discovery_datasets(
+        self, agency: str
+    ) -> list[schemas.DiscoveryDatasetListing]:
+        """List the agency's discovery (Grade C) datasets the discovery index holds.
+
+        Ordered by name; the agency is matched ignoring case and whitespace.
+        """
+        async with get_readonly_session_context_manager() as session:
+            return await DiscoveryDatasetService(
+                session, session_lock=None
+            ).get_published_by_agency(self._channel.id, agency)
+
     async def _get_indicators_total(self, auth_context: AuthContext) -> int:
         """Total indicator count across the channel's latest successful dataset versions.
 

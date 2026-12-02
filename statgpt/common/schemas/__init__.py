@@ -41,6 +41,7 @@ from .dataset import DataSet, DataSetBase, DataSetDescriptor, DataSetUpdateReque
 from .discovery_dataset import (
     DiscoveryDataset,
     DiscoveryDatasetBase,
+    DiscoveryDatasetListing,
     DiscoveryDatasetStats,
     DiscoveryDatasetUpdate,
     DiscoveryDatasetUpdateBulk,
@@ -128,6 +129,7 @@ from .prepared_downloads import PreparedDownloadErrorResponse, PreparedDownloadR
 from .tool_details import (
     DeepResearchQueryCheckConfig,
     FakeCall,
+    MetadataOnlyDatasetsDetails,
     ResumeStagesConfig,
     SdmxQueryAppDetails,
     StagesConfig,
@@ -144,6 +146,7 @@ from .tools import (
     DeepResearchTool,
     DiscoveryDatasetsTool,
     FileRagTool,
+    MetadataOnlyDatasetsTool,
     PlainContentTool,
     SdmxQueryAppTool,
     WebSearchAgentTool,

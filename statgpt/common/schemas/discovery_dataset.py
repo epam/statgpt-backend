@@ -432,6 +432,24 @@ class DiscoveryDatasetUpdateBulk(DiscoveryDatasetUpdate):
     id: int = Field(description="The ID of the record to update.")
 
 
+class DiscoveryDatasetListing(BaseYamlModel):
+    """The descriptive fields of a stored record, without its indicator list.
+
+    What a chat tool lists of a published record. Plain strings, so reading an old row never
+    trips the sheet-name rules `DiscoveryDatasetBase` applies to a submitted `dataset_id`.
+    """
+
+    agency: str
+    dataset_id: str
+    name: str
+    description: str
+    url: str
+    reference_area: str
+    regional_coverage: str
+    time_coverage: str
+    frequency_coverage: str
+
+
 class DiscoveryDatasetStats(BaseYamlModel):
     """How many of a channel's discovery dataset records sit in each status and agency.
 

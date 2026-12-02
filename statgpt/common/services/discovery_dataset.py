@@ -89,6 +89,16 @@ class DiscoveryDatasetService(DbServiceBase):
             clauses.append(models.DiscoveryDataset.agency_key == normalize_key_part(agency))
         return clauses
 
+    @staticmethod
+    def _published() -> ColumnElement[bool]:
+        """Records the discovery index holds.
+
+        `OUTDATED` records count too: their indexed document is stale, but still searchable.
+        """
+        return models.DiscoveryDataset.indexing_status.in_(
+            (schemas.DiscoveryIndexingStatus.INDEXED, schemas.DiscoveryIndexingStatus.OUTDATED)
+        )
+
     def _select_by_channel(
         self,
         channel_id: int,
@@ -146,26 +156,44 @@ class DiscoveryDatasetService(DbServiceBase):
     async def get_published_counts_by_agency(self, channel_id: int) -> dict[str, int]:
         """Count the channel's records the discovery index holds, per agency.
 
-        `OUTDATED` records count too: their indexed document is stale, but still searchable.
         Agencies are grouped by the generated `agency_key`, with one stored spelling reported
         per key, as `get_stats` does.
         """
         query = (
             select(func.min(models.DiscoveryDataset.agency), func.count("*"))
-            .where(
-                *self._filters(channel_id),
-                models.DiscoveryDataset.indexing_status.in_(
-                    (
-                        schemas.DiscoveryIndexingStatus.INDEXED,
-                        schemas.DiscoveryIndexingStatus.OUTDATED,
-                    )
-                ),
-            )
+            .where(*self._filters(channel_id), self._published())
             .group_by(models.DiscoveryDataset.agency_key)
         )
         async with self._lock_session() as session:
             rows = (await session.execute(query)).tuples().all()
         return dict(rows)
+
+    async def get_published_by_agency(
+        self, channel_id: int, agency: str
+    ) -> list[schemas.DiscoveryDatasetListing]:
+        """The descriptive fields of the agency's records the discovery index holds.
+
+        The agency is matched like the `agency` filter, ignoring case and whitespace. Ordered by
+        name, then dataset id, both ignoring case: unique within an agency, so a caller paging
+        through the list neither repeats nor skips a record.
+
+        Selects only the listed columns: the indicator list and the summarization's LLM answers
+        can outweigh the rest of a row many times over.
+        """
+        columns = [
+            getattr(models.DiscoveryDataset, field)
+            for field in schemas.DiscoveryDatasetListing.model_fields
+        ]
+        query = (
+            select(*columns)
+            .where(*self._filters(channel_id, agency=agency), self._published())
+            .order_by(
+                func.lower(models.DiscoveryDataset.name), models.DiscoveryDataset.dataset_id_key
+            )
+        )
+        async with self._lock_session() as session:
+            rows = (await session.execute(query)).mappings().all()
+        return [schemas.DiscoveryDatasetListing.model_validate(row) for row in rows]
 
     async def get_record_models_by_channel(
         self,
