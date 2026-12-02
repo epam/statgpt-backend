@@ -34,6 +34,11 @@ _PARSING_PARTIALLY_FAILED_DISCLAIMER = """
 IMPORTANT: Some of the data could not be parsed correctly and is not included in the data shown below. \
 It will be still visible to the user in the table view in the UI.
 """
+_ROUNDED_VALUES_NOTE = (
+    "The values above are rounded to {decimal_places} decimal places. The data attachments shown to"
+    " the user contain the raw data with full precision. If the user asks for more precision, do not"
+    " add digits or trailing zeros to the values: point the user to the data attachments instead."
+)
 
 
 class _DatasetMessage(NamedTuple):
@@ -140,6 +145,8 @@ class DataQueryArtifactDisplayer:
             + "\n</DATA>\n\n The data itself is shown to user in the table view in the UI. If citing the data, "
             + "make sure to use the exact values from the table."
         )
+        if response.llm_decimal_places is not None:
+            result += " " + _ROUNDED_VALUES_NOTE.format(decimal_places=response.llm_decimal_places)
 
         if response.status.parsing_status == DataParsingStatus.PARTIALLY_FAILED:
             result = _PARSING_PARTIALLY_FAILED_DISCLAIMER + "\n" + result

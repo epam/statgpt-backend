@@ -18,7 +18,7 @@ _SOURCE = pd.DataFrame({"REF_AREA": ["FR"], "2020": [0.009431918]})
 _TRANSFORMED = pd.DataFrame({"REF_AREA": ["FR"], "UNIT": ["%"], "2020": [0.943]})
 
 
-def _response() -> SimpleNamespace:
+def _response(decimal_places: int | None = 3) -> SimpleNamespace:
     return SimpleNamespace(
         status=DataResponseStatus(
             request_status=DataRequestStatus.SUCCESS, parsing_status=DataParsingStatus.SUCCESS
@@ -29,6 +29,7 @@ def _response() -> SimpleNamespace:
         csv_dataframe=_SOURCE,
         llm_visual_dataframe=_TRANSFORMED,
         llm_csv_dataframe=_TRANSFORMED,
+        llm_decimal_places=decimal_places,
         plotly_grid=go.Figure(go.Table(cells=dict(values=[[0.009431918]]))),
         dimension_ids={"REF_AREA"},
         attribute_ids={"UNIT"},
@@ -66,6 +67,25 @@ async def test_agent_reads_only_the_transformed_values() -> None:
     assert "0.943" in content
     assert "ATTRIBUTE:UNIT" in content
     assert "0.009431918" not in content
+
+
+async def test_agent_is_told_the_attachments_carry_full_precision() -> None:
+    artifact = SimpleNamespace(data_responses={"ds1": _response(decimal_places=3)})
+
+    content = await _displayer().get_system_message_content([artifact])  # type: ignore[list-item]
+
+    assert "rounded to 3 decimal places" in content
+    assert (
+        "The data attachments shown to the user contain the raw data with full precision" in content
+    )
+
+
+async def test_unrounded_values_carry_no_precision_note() -> None:
+    artifact = SimpleNamespace(data_responses={"ds1": _response(decimal_places=None)})
+
+    content = await _displayer().get_system_message_content([artifact])  # type: ignore[list-item]
+
+    assert "full precision" not in content
 
 
 async def test_ui_grid_shows_the_source_values() -> None:
