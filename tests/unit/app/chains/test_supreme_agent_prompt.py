@@ -1,3 +1,4 @@
+from statgpt.app.chains.deep_research.deep_research_tool import ResumeDeepResearchArgs
 from statgpt.app.chains.supreme_agent import SupremeAgent
 from statgpt.app.default_prompts import supreme_agent_default_prompts
 from statgpt.common.schemas.channel import ChannelConfig, SupremeAgentConfig
@@ -93,20 +94,26 @@ def test_deep_research_section_resolves_references_from_the_conversation():
     assert '"add the publication I asked about", name that publication.' in section
 
 
-def test_deep_research_section_does_not_change_the_users_query():
-    """The agent passes the request on unchanged: Deep Research extends it in its own plan (#850)."""
-    section = supreme_agent_default_prompts.deep_research_section
+def test_deep_research_section_adds_nothing_to_the_users_request():
+    """The agent adds nothing to the request: Deep Research extends it in its own plan (#850)."""
+    section = " ".join(supreme_agent_default_prompts.deep_research_section.split())
 
-    assert "**Do not change the user's query.**" in section
-    # Resolving references is required, not optional: a literal reading must not pass on
-    # "that indicator" to Deep Research, which does not see the chat.
-    assert "with one required change: replace each of the user's references" in section
-    assert '"research what drives that indicator" as "research' in section
-    # A whole request can be a reference too: "do the same for X" repeats the earlier request.
-    assert '"do the same for Italy" as "analyse inflation in Italy since 2020"' in section
-    assert "short question into a longer one." in section
+    assert "**Add nothing to the user's request.**" in section
+    # The rule forbids adding, not changing, so it does not compete with the rule above it:
+    # a reference to the chat is still written out in full, also when it is a whole request.
+    assert "Apart from replacing references as described above, do not add topics" in section
+    assert "what to report or how to present the answer." in section
     assert "Deep Research extends the request in its own plan" in section
-    assert '"Analyse the drivers of inflation in Europe since 2020" as written' in section
     assert "**Never invent** answers or details" in section
     # The old permission invited the agent to rewrite the question.
     assert "rephrase or combine" not in section
+
+
+def test_resume_message_is_the_users_own_words():
+    """An approval or a requested change goes to Deep Research without the query or the plan
+    around it: Deep Research keeps them (#850)."""
+    description = ResumeDeepResearchArgs.model_fields["message"].description
+
+    assert "Write it in the user's own words and add nothing of your own" in description
+    assert "no copy of the query or plan, which Deep Research keeps itself" in description
+    assert "resolve references to the earlier conversation into concrete details" in description

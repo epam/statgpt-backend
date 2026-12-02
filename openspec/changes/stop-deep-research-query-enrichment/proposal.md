@@ -11,7 +11,8 @@ Deep Research already extends the user's request where it should: in its plan, w
 
 ## What Changes
 
-- The mediation prompt (`deepResearchSection`), the start tool's `query` argument description, the resume tool's `message` argument description and the default `resume_tool_description` will tell the agent **not to change the user's query**. The only change allowed is to substitute details from the conversation context for the user's references to it. The agent does not add topics, scope, periods, sources, industries, output fields or instructions, and does not rewrite a short question into a longer one. The prompt also says why: Deep Research extends the request in its own plan.
+- The mediation prompt (`deepResearchSection`) will tell the agent to **add nothing to the user's request**: no topics, scope, sources, output fields or instructions. The only change to the user's words is to substitute details from the conversation context for the user's references to it, which the existing "self-contained" rule requires. The prompt also says why: Deep Research extends the request in its own plan.
+- The start tool's `query` argument description asks for the user's question unchanged apart from resolved references. The resume tool's `message` argument description asks for the user's answer, approval or requested change in the user's own words, without repeating Deep Research's own query or plan.
 - The current permission "You may rephrase or combine the user's input" is removed. When it answers Deep Research's clarifying questions, the agent may still take the answers from the conversation context, but it adds nothing else.
 - The `deep-research` spec gets a requirement that StatGPT does not enrich the messages it sends to Deep Research, with the single-responsibility reason above.
 
@@ -27,7 +28,7 @@ This is a prompt-only fix, like the earlier mediation fix. No code check compare
 
 ## Impact
 
-- Prompts: `deepResearchSection` in `statgpt/app/default_prompts/assets/supreme_agent.yaml`. The `DeepResearchArgs.query` and `ResumeDeepResearchArgs.message` descriptions in `statgpt/app/chains/deep_research/deep_research_tool.py`. The default `resume_tool_description` in `statgpt/common/schemas/tool_details.py`.
+- Prompts: `deepResearchSection` in `statgpt/app/default_prompts/assets/supreme_agent.yaml`. The `DeepResearchArgs.query` and `ResumeDeepResearchArgs.message` descriptions in `statgpt/app/chains/deep_research/deep_research_tool.py`.
 - Channel config: the start tool's `description` is set per channel, and a channel can override `resumeToolDescription`. A channel whose texts ask the agent to frame or extend the question keeps steering it that way, so those texts must be reviewed on deployed channels. The `deepResearchSection` prompt cannot be overridden by a channel and carries the rule for every channel.
 - Tests: `tests/unit/app/chains/test_supreme_agent_prompt.py`.
 - Deep Research: no change. How far a request is extended now depends only on Deep Research's planning, which its evals cover, so plan problems are reported and tuned there.

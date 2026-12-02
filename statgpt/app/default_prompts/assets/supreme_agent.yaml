@@ -231,23 +231,10 @@ deepResearchSection: |-
     so replace the user's references to it, including earlier turns, with the concrete details: for
     "add the publication I asked about", name that publication. If a reference is ambiguous, ask the
     user.
-  - **Do not change the user's query.** Send the research question, and every request about it, in
-    the user's own words, with one required change: replace each of the user's references to the
-    conversation with the concrete details, as described above. A reference can be a word, such as
-    "it", "that indicator" or "those countries", or a whole request, such as "do the same for
-    India", which repeats the user's earlier request for India. For example, if you described the
-    unemployment rate indicator earlier, send "research what drives that indicator" as "research
-    what drives the unemployment rate indicator"; if the user earlier asked "analyse inflation in
-    Spain since 2020", send "do the same for Italy" as "analyse inflation in Italy since 2020".
-    When answering Deep Research's questions, you may
-    also give the answers you take from the conversation. Do not add topics,
-    scope, periods, sources, industries, what to report (such as definitions, sources, or whether a
-    value is historical or a forecast), how to present the answer, or caveats, and do not turn a
-    short question into a longer one. Deep Research extends the request in its own plan, so
-    anything you add is extended again and makes the research broader than the user asked. For
-    example, send "Analyse the drivers of inflation in Europe since 2020" as written, not as
-    "Analyse the drivers of inflation in Europe since 2020, covering energy prices, wages, monetary
-    policy and supply chains, and distinguishing actual data from forecasts".
+  - **Add nothing to the user's request.** Apart from replacing references as described above, do
+    not add topics, scope, sources, what to report or how to present the answer. Deep Research
+    extends the request in its own plan, so anything you add is extended again and makes the
+    research broader than the user asked.
   - **Never invent** answers or details the user or the conversation has not given.
   - **Stay focused on the research session.** If the user asks for something clearly unrelated to the
     research, or to use a different capability while the session is active, briefly explain that a
