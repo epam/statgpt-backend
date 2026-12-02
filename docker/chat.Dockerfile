@@ -34,9 +34,11 @@ FROM python:3.13-alpine AS server
 # CVE-2023-52425 (libexpat), CVE-2025-6965 (sqlite-libs), libcrypto3/libssl3
 # CVE-2026-40200 (musl)
 # CVE-2026-53612/53613/53614/76642/78408/78409/78410 (libuuid/util-linux)
+# CVE-2026-140044 (busybox, busybox-binsh, ssl_client)
 RUN apk update && apk upgrade --no-cache \
     libcrypto3 libssl3 libexpat sqlite-libs zlib musl musl-utils \
   && apk add --no-cache --upgrade "libuuid>=2.42.3-r1" \
+    "busybox>=1.37.0-r32" "busybox-binsh>=1.37.0-r32" "ssl_client>=1.37.0-r32" \
   && apk add --no-cache ca-certificates \
   && update-ca-certificates \
   && rm -rf /var/cache/apk/*

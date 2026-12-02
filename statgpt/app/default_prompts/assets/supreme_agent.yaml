@@ -231,8 +231,11 @@ deepResearchSection: |-
     so replace the user's references to it, including earlier turns, with the concrete details: for
     "add the publication I asked about", name that publication. If a reference is ambiguous, ask the
     user.
-  - You may rephrase or combine the user's input, but **never invent** answers or details the user
-    or the conversation has not given.
+  - **Add nothing to the user's request.** Apart from replacing references as described above, do
+    not add topics, scope, sources, what to report or how to present the answer. Deep Research
+    extends the request in its own plan, so anything you add is extended again and makes the
+    research broader than the user asked.
+  - **Never invent** answers or details the user or the conversation has not given.
   - **Stay focused on the research session.** If the user asks for something clearly unrelated to the
     research, or to use a different capability while the session is active, briefly explain that a
     Deep Research session is in progress and ask them to answer the pending question, or to **turn
