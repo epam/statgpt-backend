@@ -1,3 +1,4 @@
+from statgpt.app.chains.deep_research.deep_research_tool import ResumeDeepResearchArgs
 from statgpt.app.chains.supreme_agent import SupremeAgent
 from statgpt.app.default_prompts import supreme_agent_default_prompts
 from statgpt.common.schemas.channel import ChannelConfig, SupremeAgentConfig
@@ -91,3 +92,28 @@ def test_deep_research_section_resolves_references_from_the_conversation():
     assert "**Make every message to Deep Research self-contained.**" in section
     assert "including earlier turns, with the concrete details" in section
     assert '"add the publication I asked about", name that publication.' in section
+
+
+def test_deep_research_section_adds_nothing_to_the_users_request():
+    """The agent adds nothing to the request: Deep Research extends it in its own plan (#850)."""
+    section = " ".join(supreme_agent_default_prompts.deep_research_section.split())
+
+    assert "**Add nothing to the user's request.**" in section
+    # The rule forbids adding, not changing, so it does not compete with the rule above it:
+    # a reference to the chat is still written out in full, also when it is a whole request.
+    assert "Apart from replacing references as described above, do not add topics" in section
+    assert "what to report or how to present the answer." in section
+    assert "Deep Research extends the request in its own plan" in section
+    assert "**Never invent** answers or details" in section
+    # The old permission invited the agent to rewrite the question.
+    assert "rephrase or combine" not in section
+
+
+def test_resume_message_is_the_users_own_words():
+    """An approval or a requested change goes to Deep Research without the query or the plan
+    around it: Deep Research keeps them (#850)."""
+    description = ResumeDeepResearchArgs.model_fields["message"].description
+
+    assert "Write it in the user's own words and add nothing of your own" in description
+    assert "no copy of the query or plan, which Deep Research keeps itself" in description
+    assert "resolve references to the earlier conversation into concrete details" in description
