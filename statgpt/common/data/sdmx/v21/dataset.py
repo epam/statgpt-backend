@@ -198,7 +198,7 @@ class Sdmx21DataResponse(DataResponse):
             visual_df = self.visual_dataframe
         else:
             visual_df = self._to_visual_dataframe(self._llm_df)
-        return self._round_values(visual_df, self.dataset.config.decimal_places)
+        return self._round_values(visual_df, self.llm_decimal_places)
 
     @cached_property
     def llm_csv_dataframe(self) -> pd.DataFrame:
@@ -206,7 +206,11 @@ class Sdmx21DataResponse(DataResponse):
             csv_df = self.csv_dataframe
         else:
             csv_df = self._enrich_df_with_names(self._llm_df)
-        return self._round_values(csv_df, self.dataset.config.decimal_places)
+        return self._round_values(csv_df, self.llm_decimal_places)
+
+    @property
+    def llm_decimal_places(self) -> int | None:
+        return self.dataset.config.decimal_places
 
     @cached_property
     def _llm_df(self) -> pd.DataFrame:
