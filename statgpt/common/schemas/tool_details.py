@@ -1,7 +1,7 @@
 import re
 from typing import Any
 
-from pydantic import AliasChoices, Field, PrivateAttr, model_validator
+from pydantic import AliasChoices, Field, PositiveInt, PrivateAttr, model_validator
 
 from statgpt.common.config import LLMModelsEnum
 from statgpt.common.config import utils as config_utils
@@ -487,6 +487,20 @@ class AvailableDatasetsDetails(BaseToolDetails):
         description=(
             "Audience-specific payloads carried in the MCP result's `_meta`. The client payload"
             " carries each dataset's data explorer and citation links."
+        ),
+    )
+
+
+class ListDiscoveryDatasetsDetails(BaseToolDetails):
+    page_size: PositiveInt = Field(
+        default=25,
+        description="How many of the agency's metadata-only datasets one page of the tool lists.",
+    )
+    csv_attachment_title: str = Field(
+        default="{agency} datasets",
+        description=(
+            "Title of the CSV attachment holding all of the agency's metadata-only datasets."
+            " `{agency}` is replaced by the agency's name."
         ),
     )
 
