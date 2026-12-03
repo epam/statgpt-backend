@@ -6,7 +6,7 @@ from .chain_factory import ChainFactory
 from .data_query import DataQueryTool
 from .datasets_meta.availability_tool import AvailabilityQueryTool
 from .datasets_meta.available_datasets_tool import AvailableDatasetsTool
-from .datasets_meta.list_grade_c_datasets_tool import ListGradeCDatasetsTool
+from .datasets_meta.list_discovery_datasets_tool import ListDiscoveryDatasetsTool
 from .datasets_meta.metadata_tool import DatasetsMetadataTool
 from .datasets_meta.structure_tool import DatasetStructureTool
 from .deep_research import DeepResearchTool

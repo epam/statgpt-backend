@@ -48,8 +48,9 @@ tools:
       include_indicator_count: true
       # Count the channel's metadata-only (discovery, Grade C) datasets in the totals, with a note
       # that they are not listed and cannot be queried directly. Takes effect only while the
-      # `discovery_datasets` lookup below is enabled. Opt-in.
-      include_metadata_only_datasets: false
+      # `discovery_datasets` lookup below is enabled. Opt-in; `list_discovery_datasets` below
+      # requires it, since the agent names an agency as this tool does.
+      include_metadata_only_datasets: true
       # Payload carried in the MCP result's `_meta` under `{namespace}/client`: each dataset's data
       # explorer and citation links, resolved independently of the single `url` in
       # `structuredContent`. Opt-in.
@@ -276,6 +277,30 @@ tools:
             - Time coverage: {time_coverage}
             - Frequency coverage: {frequency_coverage}
             - Indicators coverage: {indicators_coverage}
+
+  # Offered only while the `discovery_datasets` lookup above is enabled. Requires
+  # `include_metadata_only_datasets` on `available_datasets`, which names the agencies.
+  - type: list_discovery_datasets
+    <<: *shared_settings
+    name: "List_Metadata_Only_Datasets"
+    description: >-
+      Lists the metadata-only datasets of one agency (provider): datasets known by their metadata only. The
+      `Query_Data` tool cannot return their values, but it shows the user links to the ones relevant to a data
+      query. Each dataset comes with its name, description, link to its official source, and its reference area,
+      time and frequency coverage.
+
+      Use this tool when the user asks which datasets an agency has, or for the metadata-only datasets of an agency
+      that the `Available_Datasets` tool only counts. Pass the agency as the `Available_Datasets` tool names it.
+
+      The tool returns one page of the agency's list together with the total number of datasets and pages. The user
+      also receives the agency's full list as an attached CSV file, so fetch further pages only when the user needs
+      them listed in the chat.
+    details:
+      pageSize: 25
+      csvAttachmentTitle: "{agency} datasets"
+      stagesConfig:
+        toolCallName: "Listing the datasets of '{agency}'"
+        toolResultName: "Datasets of '{agency}'"
 
   - type: sdmx_query_app
     <<: *shared_settings

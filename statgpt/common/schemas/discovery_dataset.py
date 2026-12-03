@@ -450,6 +450,13 @@ class DiscoveryDatasetListing(BaseYamlModel):
     frequency_coverage: str
 
 
+class DiscoveryAgencyTotal(BaseYamlModel):
+    """How many published records one agency has, under the spelling the counts report."""
+
+    agency: str
+    total: int
+
+
 class DiscoveryDatasetStats(BaseYamlModel):
     """How many of a channel's discovery dataset records sit in each status and agency.
 

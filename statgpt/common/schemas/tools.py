@@ -16,7 +16,7 @@ from .tool_details import (
     DatasetsMetadataDetails,
     DeepResearchDetails,
     FileRagDetails,
-    ListGradeCDatasetsDetails,
+    ListDiscoveryDatasetsDetails,
     PlainContentDetails,
     SdmxQueryAppDetails,
     TermDefinitionsDetails,
@@ -126,11 +126,11 @@ class DiscoveryDatasetsTool(BaseToolConfig):
     details: DiscoveryDatasetsDetails
 
 
-class ListGradeCDatasetsTool(BaseToolConfig):
-    """Lists one agency's metadata-only (discovery, Grade C) datasets, page by page."""
+class ListDiscoveryDatasetsTool(BaseToolConfig):
+    """Lists one agency's discovery datasets (today, the metadata-only Grade C ones), page by page."""
 
-    type: ToolTypes = ToolTypes.LIST_GRADE_C_DATASETS
-    details: ListGradeCDatasetsDetails = Field(default_factory=ListGradeCDatasetsDetails)
+    type: ToolTypes = ToolTypes.LIST_DISCOVERY_DATASETS
+    details: ListDiscoveryDatasetsDetails = Field(default_factory=ListDiscoveryDatasetsDetails)
 
 
 class FileRagTool(BaseToolConfig):

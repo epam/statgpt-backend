@@ -168,14 +168,33 @@ class DiscoveryDatasetService(DbServiceBase):
             rows = (await session.execute(query)).tuples().all()
         return dict(rows)
 
-    async def get_published_by_agency(
+    async def get_published_agency_total(
         self, channel_id: int, agency: str
+    ) -> schemas.DiscoveryAgencyTotal | None:
+        """Count the agency's records the discovery index holds; None when it has none.
+
+        The agency is matched like the `agency` filter, ignoring case and whitespace. The
+        spelling is chosen as `get_published_counts_by_agency` chooses it, so callers report the
+        agency the way the Available Datasets tool does.
+        """
+        query = select(func.min(models.DiscoveryDataset.agency), func.count("*")).where(
+            *self._filters(channel_id, agency=agency), self._published()
+        )
+        async with self._lock_session() as session:
+            spelling, total = (await session.execute(query)).tuples().one()
+        if not total:
+            return None
+        return schemas.DiscoveryAgencyTotal(agency=spelling, total=total)
+
+    async def get_published_by_agency(
+        self, channel_id: int, agency: str, *, offset: int = 0, limit: int | None = None
     ) -> list[schemas.DiscoveryDatasetListing]:
         """The descriptive fields of the agency's records the discovery index holds.
 
         The agency is matched like the `agency` filter, ignoring case and whitespace. Ordered by
         name, then dataset id, both ignoring case: unique within an agency, so a caller paging
-        through the list neither repeats nor skips a record.
+        through the list with `offset` and `limit` neither repeats nor skips a record. Without a
+        `limit`, the whole list from `offset` on.
 
         Selects only the listed columns: the indicator list and the summarization's LLM answers
         can outweigh the rest of a row many times over.
@@ -190,6 +209,8 @@ class DiscoveryDatasetService(DbServiceBase):
             .order_by(
                 func.lower(models.DiscoveryDataset.name), models.DiscoveryDataset.dataset_id_key
             )
+            .offset(offset)
+            .limit(limit)
         )
         async with self._lock_session() as session:
             rows = (await session.execute(query)).mappings().all()

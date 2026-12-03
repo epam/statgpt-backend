@@ -39,6 +39,7 @@ from .data_query_tool import (
 from .data_source import DataSource, DataSourceBase, DataSourceType, DataSourceUpdate, Provider
 from .dataset import DataSet, DataSetBase, DataSetDescriptor, DataSetUpdateRequest, DeletedDataSet
 from .discovery_dataset import (
+    DiscoveryAgencyTotal,
     DiscoveryDataset,
     DiscoveryDatasetBase,
     DiscoveryDatasetListing,
@@ -129,7 +130,7 @@ from .prepared_downloads import PreparedDownloadErrorResponse, PreparedDownloadR
 from .tool_details import (
     DeepResearchQueryCheckConfig,
     FakeCall,
-    ListGradeCDatasetsDetails,
+    ListDiscoveryDatasetsDetails,
     ResumeStagesConfig,
     SdmxQueryAppDetails,
     StagesConfig,
@@ -146,7 +147,7 @@ from .tools import (
     DeepResearchTool,
     DiscoveryDatasetsTool,
     FileRagTool,
-    ListGradeCDatasetsTool,
+    ListDiscoveryDatasetsTool,
     PlainContentTool,
     SdmxQueryAppTool,
     WebSearchAgentTool,

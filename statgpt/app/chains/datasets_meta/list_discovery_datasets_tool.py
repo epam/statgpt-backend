@@ -1,7 +1,8 @@
-"""Lists one agency's metadata-only (discovery, Grade C) datasets, page by page.
+"""Lists one agency's discovery datasets (today, the metadata-only Grade C ones), page by page.
 
-The agent gets one page at a time, so a large agency does not flood its context. The user gets the
-agency's whole list as a CSV attachment, once per response however many pages the agent reads.
+The agent gets one page at a time, so a large agency does not flood its context. The user sees the
+page as a readable list and gets the agency's whole list as a CSV attachment, once per response
+however many pages the agent reads.
 """
 
 import asyncio
@@ -15,8 +16,13 @@ from statgpt.app.chains.parameters import ChainParameters
 from statgpt.app.chains.tools import StatGptTool, ToolArgs
 from statgpt.app.schemas import ToolArtifact, ToolMessageState
 from statgpt.common.config import logger
-from statgpt.common.schemas import ChannelConfig, DiscoveryDatasetListing, InvocationSource
-from statgpt.common.schemas import ListGradeCDatasetsTool as ListGradeCDatasetsToolConfig
+from statgpt.common.schemas import (
+    ChannelConfig,
+    DiscoveryAgencyTotal,
+    DiscoveryDatasetListing,
+    InvocationSource,
+)
+from statgpt.common.schemas import ListDiscoveryDatasetsTool as ListDiscoveryDatasetsToolConfig
 from statgpt.common.schemas import ToolTypes
 from statgpt.common.services.discovery_dataset import normalize_key_part
 from statgpt.common.utils import MediaTypes, attachments_storage_factory
@@ -32,7 +38,7 @@ CSV_ATTACHED_NOTE = (
 _MAX_FILE_NAME_LENGTH = 32
 
 
-class ListGradeCDatasetsArgs(ToolArgs):
+class ListDiscoveryDatasetsArgs(ToolArgs):
     agency: str = Field(
         description=(
             "The agency (publisher) whose metadata-only datasets to list, named as the other tools"
@@ -42,7 +48,7 @@ class ListGradeCDatasetsArgs(ToolArgs):
     page: int = Field(default=1, ge=1, description="The 1-based page of the agency's list.")
 
 
-class ListGradeCDatasetsPage(BaseModel):
+class ListDiscoveryDatasetsPage(BaseModel):
     note: str | None = None
     page: int
     page_size: int
@@ -62,17 +68,38 @@ def agency_not_found_message(agency: str, agencies: list[str]) -> str:
     )
 
 
+def _markdown_link_text(text: str) -> str:
+    return text.replace("[", r"\[").replace("]", r"\]")
+
+
+def stage_content(agency: str, result: ListDiscoveryDatasetsPage) -> str:
+    """The page as the user reads it in the result stage: no JSON, and no note meant for the agent."""
+    noun = "dataset" if result.total_datasets == 1 else "datasets"
+    heading = (
+        f"**{agency}**: page {result.page} of {result.total_pages},"
+        f" {result.total_datasets} {noun} in total"
+    )
+    if not result.datasets:
+        return f"{heading}\n\nThis page lists no datasets."
+    items = "\n".join(
+        f"- [{_markdown_link_text(dataset.name)}]({dataset.url}): {dataset.reference_area};"
+        f" {dataset.time_coverage}; {dataset.frequency_coverage}"
+        for dataset in result.datasets
+    )
+    return f"{heading}\n\n{items}"
+
+
 def _csv_file_name(agency: str) -> str:
     name = re.sub(r"[^\w-]+", "_", agency).strip("_")[:_MAX_FILE_NAME_LENGTH]
     return name or "datasets"
 
 
-class ListGradeCDatasetsTool(
-    StatGptTool[ListGradeCDatasetsToolConfig], tool_type=ToolTypes.LIST_GRADE_C_DATASETS
+class ListDiscoveryDatasetsTool(
+    StatGptTool[ListDiscoveryDatasetsToolConfig], tool_type=ToolTypes.LIST_DISCOVERY_DATASETS
 ):
 
     def __init__(
-        self, tool_config: ListGradeCDatasetsToolConfig, channel_config: ChannelConfig, **kwargs
+        self, tool_config: ListDiscoveryDatasetsToolConfig, channel_config: ChannelConfig, **kwargs
     ):
         super().__init__(tool_config, channel_config, **kwargs)
         # Response-scoped: the Supreme Agent builds its tools anew for every response
@@ -83,9 +110,9 @@ class ListGradeCDatasetsTool(
 
     @classmethod
     def get_args_schema(
-        cls, tool_config: ListGradeCDatasetsToolConfig
-    ) -> type[ListGradeCDatasetsArgs]:
-        return ListGradeCDatasetsArgs
+        cls, tool_config: ListDiscoveryDatasetsToolConfig
+    ) -> type[ListDiscoveryDatasetsArgs]:
+        return ListDiscoveryDatasetsArgs
 
     async def _arun(
         self, inputs: dict, agency: str, page: int = 1, **kwargs
@@ -94,44 +121,42 @@ class ListGradeCDatasetsTool(
         target = ChainParameters.get_target(inputs)
         artifact = ToolArtifact(state=ToolMessageState(type=self.tool_type))
 
-        datasets = await data_service.get_published_discovery_datasets(agency)
-        if not datasets:
+        agency_total = await data_service.get_published_discovery_agency_total(agency)
+        if agency_total is None:
             agencies = await data_service.get_discovery_dataset_counts()
             response = agency_not_found_message(agency, sorted(agencies, key=str.casefold))
             if target:
                 target.append_content(response)
             return response, artifact
 
-        csv_attached = await self._ensure_csv_attached(inputs, agency, datasets)
-        result = self._build_page(datasets, page, note=CSV_ATTACHED_NOTE if csv_attached else None)
+        page_size = self._tool_config.details.page_size
+        datasets = await data_service.get_published_discovery_datasets(
+            agency, offset=(page - 1) * page_size, limit=page_size
+        )
+        csv_attached = await self._ensure_csv_attached(inputs, agency, agency_total)
+        result = ListDiscoveryDatasetsPage(
+            note=CSV_ATTACHED_NOTE if csv_attached else None,
+            page=page,
+            page_size=page_size,
+            total_datasets=agency_total.total,
+            total_pages=math.ceil(agency_total.total / page_size),
+            datasets=datasets,
+        )
         response = result.model_dump_json(exclude_none=True)
 
         if target:
-            target.append_content(f"```json\n{response}\n```")
+            target.append_content(stage_content(agency_total.agency, result))
 
         return response, artifact
 
-    def _build_page(
-        self, datasets: list[DiscoveryDatasetListing], page: int, note: str | None
-    ) -> ListGradeCDatasetsPage:
-        page_size = self._tool_config.details.page_size
-        start = (page - 1) * page_size
-        return ListGradeCDatasetsPage(
-            note=note,
-            page=page,
-            page_size=page_size,
-            total_datasets=len(datasets),
-            total_pages=math.ceil(len(datasets) / page_size),
-            datasets=datasets[start : start + page_size],
-        )
-
     async def _ensure_csv_attached(
-        self, inputs: dict, agency: str, datasets: list[DiscoveryDatasetListing]
+        self, inputs: dict, agency: str, agency_total: DiscoveryAgencyTotal
     ) -> bool:
         """Attach the agency's CSV unless this response already has it; whether it now has it.
 
-        Concurrent calls for one agency wait on its lock, so only the first uploads. A failed
-        upload is logged and left unrecorded, so the next call tries again.
+        Concurrent calls for one agency wait on its lock, so only the first loads the full list
+        and uploads it. A failed load or upload is logged and left unrecorded, so the next call
+        tries again.
         """
         if ChainParameters.get_invocation_source(inputs) is InvocationSource.MCP:
             # An MCP call has no chat response to attach to.
@@ -142,25 +167,25 @@ class ListGradeCDatasetsTool(
             if key in self._attached_csv_agencies:
                 return True
             try:
-                await self._attach_csv(inputs, datasets)
+                await self._attach_csv(inputs, agency, agency_total.agency)
             except Exception:
                 logger.exception(f"Failed to attach the metadata-only datasets CSV of {agency!r}")
                 return False
             self._attached_csv_agencies.add(key)
             return True
 
-    async def _attach_csv(self, inputs: dict, datasets: list[DiscoveryDatasetListing]) -> None:
+    async def _attach_csv(self, inputs: dict, agency: str, spelling: str) -> None:
+        data_service = ChainParameters.get_data_service(inputs)
         auth_context = ChainParameters.get_auth_context(inputs)
         choice = ChainParameters.get_choice(inputs)
-        # One spelling per agency, chosen as the dataset counts choose it.
-        agency = min(dataset.agency for dataset in datasets)
 
+        datasets = await data_service.get_published_discovery_datasets(agency)
         frame = pd.DataFrame(
             [dataset.model_dump(include=set(CSV_COLUMNS)) for dataset in datasets],
             columns=CSV_COLUMNS,
         )
         async with attachments_storage_factory(auth_context.api_key) as attachments_storage:
-            file = await attachments_storage.put_csv_from_dataframe(_csv_file_name(agency), frame)
+            file = await attachments_storage.put_csv_from_dataframe(_csv_file_name(spelling), frame)
 
-        title = self._tool_config.details.csv_attachment_title.replace("{agency}", agency)
+        title = self._tool_config.details.csv_attachment_title.replace("{agency}", spelling)
         choice.add_attachment(type=file.content_type or MediaTypes.CSV, title=title, url=file.url)

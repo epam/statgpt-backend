@@ -1,4 +1,4 @@
-"""The published records of one agency, as the List Grade C Datasets tool lists them."""
+"""The published records of one agency, as the List Discovery Datasets tool lists them."""
 
 from collections.abc import AsyncIterator
 from uuid import uuid4
@@ -142,3 +142,38 @@ async def test_an_agency_without_published_records_lists_nothing(
     async_session_factory: async_sessionmaker[AsyncSession], channel_ids: tuple[int, int]
 ) -> None:
     assert await _listing(async_session_factory, channel_ids[0], "Unknown agency") == []
+
+
+async def test_a_page_holds_the_records_at_its_positions(
+    async_session_factory: async_sessionmaker[AsyncSession], channel_ids: tuple[int, int]
+) -> None:
+    async with async_session_factory() as session:
+        service = DiscoveryDatasetService(session)
+        first = await service.get_published_by_agency(channel_ids[0], _AGENCY, offset=0, limit=2)
+        second = await service.get_published_by_agency(channel_ids[0], _AGENCY, offset=2, limit=2)
+        beyond = await service.get_published_by_agency(channel_ids[0], _AGENCY, offset=4, limit=2)
+
+    assert [item.name for item in first] == ["balance of payments", "Prices"]
+    assert [item.name for item in second] == ["Trade"]
+    assert beyond == []
+
+
+async def test_the_agency_total_counts_the_published_records_under_the_counted_spelling(
+    async_session_factory: async_sessionmaker[AsyncSession], channel_ids: tuple[int, int]
+) -> None:
+    async with async_session_factory() as session:
+        service = DiscoveryDatasetService(session)
+        total = await service.get_published_agency_total(channel_ids[0], " bank OF example (boe)")
+        counts = await service.get_published_counts_by_agency(channel_ids[0])
+
+    assert total is not None
+    assert total.total == 3
+    assert counts[total.agency] == 3
+
+
+async def test_an_agency_without_published_records_has_no_total(
+    async_session_factory: async_sessionmaker[AsyncSession], channel_ids: tuple[int, int]
+) -> None:
+    async with async_session_factory() as session:
+        service = DiscoveryDatasetService(session)
+        assert await service.get_published_agency_total(channel_ids[0], "Unknown agency") is None

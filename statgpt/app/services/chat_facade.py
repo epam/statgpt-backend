@@ -601,17 +601,31 @@ class ChannelServiceFacade:
                 session, session_lock=None
             ).get_published_counts_by_agency(self._channel.id)
 
-    async def get_published_discovery_datasets(
+    async def get_published_discovery_agency_total(
         self, agency: str
-    ) -> list[schemas.DiscoveryDatasetListing]:
-        """List the agency's discovery (Grade C) datasets the discovery index holds.
+    ) -> schemas.DiscoveryAgencyTotal | None:
+        """Count the agency's discovery (Grade C) datasets the discovery index holds.
 
-        Ordered by name; the agency is matched ignoring case and whitespace.
+        None when it has none; the agency is matched ignoring case and whitespace, and reported
+        under the spelling `get_discovery_dataset_counts` uses.
         """
         async with get_readonly_session_context_manager() as session:
             return await DiscoveryDatasetService(
                 session, session_lock=None
-            ).get_published_by_agency(self._channel.id, agency)
+            ).get_published_agency_total(self._channel.id, agency)
+
+    async def get_published_discovery_datasets(
+        self, agency: str, *, offset: int = 0, limit: int | None = None
+    ) -> list[schemas.DiscoveryDatasetListing]:
+        """List the agency's discovery (Grade C) datasets the discovery index holds.
+
+        Ordered by name; the agency is matched ignoring case and whitespace. Without a `limit`,
+        the whole list from `offset` on.
+        """
+        async with get_readonly_session_context_manager() as session:
+            return await DiscoveryDatasetService(
+                session, session_lock=None
+            ).get_published_by_agency(self._channel.id, agency, offset=offset, limit=limit)
 
     async def _get_indicators_total(self, auth_context: AuthContext) -> int:
         """Total indicator count across the channel's latest successful dataset versions.

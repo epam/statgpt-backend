@@ -8,18 +8,23 @@ import pandas as pd
 import pytest
 from pydantic import ValidationError
 
-from statgpt.app.chains.datasets_meta import list_grade_c_datasets_tool as tool_module
-from statgpt.app.chains.datasets_meta.list_grade_c_datasets_tool import (
+from statgpt.app.chains.datasets_meta import list_discovery_datasets_tool as tool_module
+from statgpt.app.chains.datasets_meta.list_discovery_datasets_tool import (
     CSV_ATTACHED_NOTE,
     CSV_COLUMNS,
-    ListGradeCDatasetsArgs,
-    ListGradeCDatasetsTool,
+    ListDiscoveryDatasetsArgs,
+    ListDiscoveryDatasetsTool,
 )
 from statgpt.app.chains.supreme_agent import ToolCaller
 from statgpt.app.config import ChainParametersConfig
-from statgpt.common.schemas import ChannelConfig, DiscoveryDatasetListing, InvocationSource
-from statgpt.common.schemas import ListGradeCDatasetsTool as ListGradeCDatasetsToolConfig
-from statgpt.common.schemas.tool_details import ListGradeCDatasetsDetails
+from statgpt.common.schemas import (
+    ChannelConfig,
+    DiscoveryAgencyTotal,
+    DiscoveryDatasetListing,
+    InvocationSource,
+)
+from statgpt.common.schemas import ListDiscoveryDatasetsTool as ListDiscoveryDatasetsToolConfig
+from statgpt.common.schemas.tool_details import ListDiscoveryDatasetsDetails
 
 _AGENCY = "Bank of Example (BOE)"
 _CSV_URL = "files/bucket/Bank_of_Example_BOE.csv"
@@ -82,9 +87,24 @@ def _inputs(
     datasets: list[DiscoveryDatasetListing] | None = None,
     counts: dict[str, int] | None = None,
     source: InvocationSource = InvocationSource.AGENT,
+    spelling: str | None = None,
 ) -> dict:
+    """Inputs over a fake data service holding `datasets`, the ordered list of one agency."""
+    datasets = datasets or []
+    total = (
+        DiscoveryAgencyTotal(agency=spelling or datasets[0].agency, total=len(datasets))
+        if datasets
+        else None
+    )
+
+    async def list_datasets(
+        agency: str, *, offset: int = 0, limit: int | None = None
+    ) -> list[DiscoveryDatasetListing]:
+        return datasets[offset:] if limit is None else datasets[offset : offset + limit]
+
     data_service = SimpleNamespace(
-        get_published_discovery_datasets=AsyncMock(return_value=datasets or []),
+        get_published_discovery_agency_total=AsyncMock(return_value=total),
+        get_published_discovery_datasets=AsyncMock(side_effect=list_datasets),
         get_discovery_dataset_counts=AsyncMock(return_value=counts or {}),
     )
     return {
@@ -97,17 +117,17 @@ def _inputs(
     }
 
 
-def _tool(**details: object) -> ListGradeCDatasetsTool:
-    config = ListGradeCDatasetsToolConfig(
-        name="List_GradeC_Datasets",
+def _tool(**details: object) -> ListDiscoveryDatasetsTool:
+    config = ListDiscoveryDatasetsToolConfig(
+        name="List_Metadata_Only_Datasets",
         description="Metadata-only datasets.",
-        details=ListGradeCDatasetsDetails(**details),
+        details=ListDiscoveryDatasetsDetails(**details),
     )
-    return ListGradeCDatasetsTool.from_config(config, SimpleNamespace())  # type: ignore[arg-type]
+    return ListDiscoveryDatasetsTool.from_config(config, SimpleNamespace())  # type: ignore[arg-type]
 
 
 async def _call(
-    tool: ListGradeCDatasetsTool, inputs: dict, agency: str = _AGENCY, page: int = 1
+    tool: ListDiscoveryDatasetsTool, inputs: dict, agency: str = _AGENCY, page: int = 1
 ) -> dict:
     content, _ = await tool._arun(inputs=inputs, agency=agency, page=page)
     return json.loads(content)
@@ -117,22 +137,32 @@ def _attachments(inputs: dict) -> list:
     return inputs[ChainParametersConfig.CHOICE].add_attachment.call_args_list
 
 
+def _list_calls(inputs: dict) -> list:
+    return inputs[
+        ChainParametersConfig.DATA_SERVICE
+    ].get_published_discovery_datasets.await_args_list
+
+
+def _full_list_calls(inputs: dict) -> list:
+    return [call for call in _list_calls(inputs) if call.kwargs.get("limit") is None]
+
+
 # ~~~~~~~~~~~~~ args ~~~~~~~~~~~~~
 
 
 def test_the_page_defaults_to_the_first():
-    assert ListGradeCDatasetsArgs(inputs={}, agency=_AGENCY).page == 1
+    assert ListDiscoveryDatasetsArgs(inputs={}, agency=_AGENCY).page == 1
 
 
 def test_a_page_below_one_is_rejected():
     with pytest.raises(ValidationError, match="page"):
-        ListGradeCDatasetsArgs(inputs={}, agency=_AGENCY, page=0)
+        ListDiscoveryDatasetsArgs(inputs={}, agency=_AGENCY, page=0)
 
 
 async def test_a_page_below_one_is_rejected_before_the_tool_runs():
     inputs = _inputs(_listings(3))
     tool_call = {
-        "name": "List_GradeC_Datasets",
+        "name": "List_Metadata_Only_Datasets",
         "args": {"agency": _AGENCY, "page": 0, "inputs": inputs},
         "id": "call-1",
         "type": "tool_call",
@@ -140,10 +170,22 @@ async def test_a_page_below_one_is_rejected_before_the_tool_runs():
 
     with pytest.raises(ValidationError, match="page"):
         await _tool().ainvoke(tool_call)
-    inputs[ChainParametersConfig.DATA_SERVICE].get_published_discovery_datasets.assert_not_awaited()
+    data_service = inputs[ChainParametersConfig.DATA_SERVICE]
+    data_service.get_published_discovery_agency_total.assert_not_awaited()
+    data_service.get_published_discovery_datasets.assert_not_awaited()
 
 
 # ~~~~~~~~~~~~~ pages ~~~~~~~~~~~~~
+
+
+async def test_only_the_requested_page_is_read():
+    inputs = _inputs(_listings(60), source=InvocationSource.MCP)
+
+    await _call(_tool(page_size=25), inputs, page=3)
+
+    [call] = _list_calls(inputs)
+    assert call.args == (_AGENCY,)
+    assert call.kwargs == {"offset": 50, "limit": 25}
 
 
 async def test_a_page_lists_its_slice_of_the_ordered_list():
@@ -195,13 +237,31 @@ async def test_each_dataset_carries_exactly_the_descriptive_fields():
     }
 
 
-async def test_the_page_is_shown_in_the_result_stage():
-    inputs = _inputs(_listings(2))
+async def test_the_result_stage_lists_the_page_readably():
+    inputs = _inputs(_listings(60))
 
-    content, _ = await _tool()._arun(inputs=inputs, agency=_AGENCY, page=1)
+    await _call(_tool(page_size=25), inputs, page=1)
 
-    inputs[ChainParametersConfig.TARGET].append_content.assert_called_once_with(
-        f"```json\n{content}\n```"
+    [call] = inputs[ChainParametersConfig.TARGET].append_content.call_args_list
+    stage = call.args[0]
+    assert stage.startswith("**Bank of Example (BOE)**: page 1 of 3, 60 datasets in total\n\n")
+    assert stage.count("\n- ") == 25
+    assert (
+        "- [Dataset 001](https://stats.example.org/001): Exampleland (EXL);"
+        " From 2000 to 2025; Annual"
+    ) in stage
+    assert "{" not in stage
+    assert CSV_ATTACHED_NOTE not in stage
+
+
+async def test_the_result_stage_of_a_page_beyond_the_last_says_it_is_empty():
+    inputs = _inputs(_listings(3))
+
+    await _call(_tool(page_size=25), inputs, page=2)
+
+    [call] = inputs[ChainParametersConfig.TARGET].append_content.call_args_list
+    assert call.args[0] == (
+        "**Bank of Example (BOE)**: page 2 of 1, 3 datasets in total\n\nThis page lists no datasets."
     )
 
 
@@ -266,6 +326,14 @@ async def test_the_csv_is_attached_under_the_default_title(storage: _Storage):
     assert storage.names == ["Bank_of_Example_BOE"]
 
 
+async def test_the_csv_is_titled_with_the_counted_spelling():
+    inputs = _inputs(_listings(3, agency="bank of example (boe)"), spelling=_AGENCY)
+
+    await _call(_tool(), inputs, agency=" bank of example (boe) ")
+
+    assert _attachments(inputs)[0].kwargs["title"] == "Bank of Example (BOE) datasets"
+
+
 async def test_the_csv_title_is_configurable():
     inputs = _inputs(_listings(3))
 
@@ -290,6 +358,7 @@ async def test_an_mcp_call_uploads_nothing_and_has_no_note(storage: _Storage):
     assert len(result["datasets"]) == 25
     assert storage.frames == []
     assert _attachments(inputs) == []
+    assert _full_list_calls(inputs) == []
 
 
 # ~~~~~~~~~~~~~ one CSV per agency per response ~~~~~~~~~~~~~
@@ -303,6 +372,7 @@ async def test_paging_through_the_list_attaches_one_csv(storage: _Storage):
 
     assert len(storage.frames) == 1
     assert len(_attachments(inputs)) == 1
+    assert len(_full_list_calls(inputs)) == 1
     assert first["note"] == second["note"] == CSV_ATTACHED_NOTE
 
 
@@ -313,6 +383,7 @@ async def test_concurrent_calls_attach_one_csv(storage: _Storage):
 
     assert len(storage.frames) == 1
     assert len(_attachments(inputs)) == 1
+    assert len(_full_list_calls(inputs)) == 1
     assert all(result["note"] == CSV_ATTACHED_NOTE for result in results)
 
 
@@ -364,10 +435,16 @@ def test_every_response_gets_new_tool_instances():
     config = ChannelConfig.model_validate(
         {
             "supremeAgent": {"name": "T", "domain": "D", "terminologyDomain": "T"},
-            "listGradeCDatasets": {
-                "type": "LIST_GRADE_C_DATASETS",
-                "name": "List_GradeC_Datasets",
+            "listDiscoveryDatasets": {
+                "type": "LIST_DISCOVERY_DATASETS",
+                "name": "List_Metadata_Only_Datasets",
                 "description": "d",
+            },
+            "availableDatasets": {
+                "type": "AVAILABLE_DATASETS",
+                "name": "Available_Datasets",
+                "description": "d",
+                "details": {"includeMetadataOnlyDatasets": True},
             },
             "discoveryDatasets": {
                 "type": "DISCOVERY_DATASETS",
@@ -381,8 +458,8 @@ def test_every_response_gets_new_tool_instances():
         }
     )
 
-    def metadata_only_tool(caller: ToolCaller) -> ListGradeCDatasetsTool:
-        [tool] = [t for t in caller.tools if isinstance(t, ListGradeCDatasetsTool)]
+    def metadata_only_tool(caller: ToolCaller) -> ListDiscoveryDatasetsTool:
+        [tool] = [t for t in caller.tools if isinstance(t, ListDiscoveryDatasetsTool)]
         return tool
 
     first = metadata_only_tool(ToolCaller.from_config(config))

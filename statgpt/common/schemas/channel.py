@@ -33,7 +33,7 @@ from .tools import (
     DeepResearchTool,
     DiscoveryDatasetsTool,
     FileRagTool,
-    ListGradeCDatasetsTool,
+    ListDiscoveryDatasetsTool,
     PlainContentTool,
     SdmxQueryAppTool,
     TermDefinitionsTool,
@@ -55,10 +55,9 @@ class SupremeAgentConfig(BaseYamlModel):
         default_factory=list,
     )
     max_agent_iterations: int = Field(
-        default=7,
+        default=5,
         description=(
             "The maximum number of tool calling iterations the chatbot can perform in a single response."
-            " Leaves room to page through a tool's results and still answer."
         ),
     )
     llm_model_config: LLMModelConfig = Field(
@@ -365,11 +364,12 @@ class ChannelConfig(BaseYamlModel):
     available_terms: AvailableTermsTool | None = Field(None)
     data_query: DataQueryTool | None = Field(default=None)
     file_rag: FileRagTool | None = Field(None)
-    list_grade_c_datasets: ListGradeCDatasetsTool | None = Field(
+    list_discovery_datasets: ListDiscoveryDatasetsTool | None = Field(
         default=None,
         description=(
-            "Lists one agency's metadata-only (discovery, Grade C) datasets, page by page."
-            " Offered only while the `discovery_datasets` lookup is enabled."
+            "Lists one agency's discovery datasets (today, the metadata-only Grade C ones), page by"
+            " page. Offered only while the `discovery_datasets` lookup is enabled. Requires an enabled"
+            " `available_datasets` tool with `include_metadata_only_datasets`, which names the agencies."
         ),
     )
     plain_content: PlainContentTool | None = Field(None)
@@ -399,7 +399,7 @@ class ChannelConfig(BaseYamlModel):
             'available_terms',
             'data_query',
             'file_rag',
-            'list_grade_c_datasets',
+            'list_discovery_datasets',
             'plain_content',
             'sdmx_query_app',
             'datasets_metadata_app',
@@ -417,7 +417,7 @@ class ChannelConfig(BaseYamlModel):
         if not self.is_discovery_lookup_available:
             # Metadata-only datasets surface in chat only through the discovery lookup, so the
             # tool listing them is withdrawn together with it.
-            tools = [tool for tool in tools if tool.type != ToolTypes.LIST_GRADE_C_DATASETS]
+            tools = [tool for tool in tools if tool.type != ToolTypes.LIST_DISCOVERY_DATASETS]
         return tools
 
     @property
@@ -493,6 +493,26 @@ class ChannelConfig(BaseYamlModel):
                     f"Tool {tool.name!r} binds `mcp_app_resource_uri` {uri!r}, which is not"
                     " declared in `mcp.resources`."
                 )
+        return self
+
+    @model_validator(mode="after")
+    def _validate_list_discovery_datasets_pairing(self) -> "ChannelConfig":
+        # The agent names the agency as the Available Datasets tool does, which names the
+        # agencies of metadata-only datasets only with `include_metadata_only_datasets`.
+        if self.list_discovery_datasets is None or not self.list_discovery_datasets.enabled:
+            return self
+        available_datasets = self.available_datasets
+        if (
+            available_datasets is None
+            or not available_datasets.enabled
+            or not available_datasets.details.include_metadata_only_datasets
+        ):
+            raise ValueError(
+                "The `list_discovery_datasets` tool requires an enabled `available_datasets` tool"
+                " with `details.include_metadata_only_datasets` set to true: the agent names the"
+                " agency as `available_datasets` does. Enable both, or disable"
+                " `list_discovery_datasets`."
+            )
         return self
 
 
