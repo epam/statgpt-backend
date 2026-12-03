@@ -16,7 +16,7 @@ from statgpt.app.chains.tools import StatGptTool, ToolArgs
 from statgpt.app.schemas import ToolArtifact, ToolMessageState
 from statgpt.common.config import logger
 from statgpt.common.schemas import ChannelConfig, DiscoveryDatasetListing, InvocationSource
-from statgpt.common.schemas import MetadataOnlyDatasetsTool as MetadataOnlyDatasetsToolConfig
+from statgpt.common.schemas import ListGradeCDatasetsTool as ListGradeCDatasetsToolConfig
 from statgpt.common.schemas import ToolTypes
 from statgpt.common.services.discovery_dataset import normalize_key_part
 from statgpt.common.utils import MediaTypes, attachments_storage_factory
@@ -32,7 +32,7 @@ CSV_ATTACHED_NOTE = (
 _MAX_FILE_NAME_LENGTH = 32
 
 
-class MetadataOnlyDatasetsArgs(ToolArgs):
+class ListGradeCDatasetsArgs(ToolArgs):
     agency: str = Field(
         description=(
             "The agency (publisher) whose metadata-only datasets to list, named as the other tools"
@@ -42,7 +42,7 @@ class MetadataOnlyDatasetsArgs(ToolArgs):
     page: int = Field(default=1, ge=1, description="The 1-based page of the agency's list.")
 
 
-class MetadataOnlyDatasetsPage(BaseModel):
+class ListGradeCDatasetsPage(BaseModel):
     note: str | None = None
     page: int
     page_size: int
@@ -67,12 +67,12 @@ def _csv_file_name(agency: str) -> str:
     return name or "datasets"
 
 
-class MetadataOnlyDatasetsTool(
-    StatGptTool[MetadataOnlyDatasetsToolConfig], tool_type=ToolTypes.METADATA_ONLY_DATASETS
+class ListGradeCDatasetsTool(
+    StatGptTool[ListGradeCDatasetsToolConfig], tool_type=ToolTypes.LIST_GRADE_C_DATASETS
 ):
 
     def __init__(
-        self, tool_config: MetadataOnlyDatasetsToolConfig, channel_config: ChannelConfig, **kwargs
+        self, tool_config: ListGradeCDatasetsToolConfig, channel_config: ChannelConfig, **kwargs
     ):
         super().__init__(tool_config, channel_config, **kwargs)
         # Response-scoped: the Supreme Agent builds its tools anew for every response
@@ -83,9 +83,9 @@ class MetadataOnlyDatasetsTool(
 
     @classmethod
     def get_args_schema(
-        cls, tool_config: MetadataOnlyDatasetsToolConfig
-    ) -> type[MetadataOnlyDatasetsArgs]:
-        return MetadataOnlyDatasetsArgs
+        cls, tool_config: ListGradeCDatasetsToolConfig
+    ) -> type[ListGradeCDatasetsArgs]:
+        return ListGradeCDatasetsArgs
 
     async def _arun(
         self, inputs: dict, agency: str, page: int = 1, **kwargs
@@ -113,10 +113,10 @@ class MetadataOnlyDatasetsTool(
 
     def _build_page(
         self, datasets: list[DiscoveryDatasetListing], page: int, note: str | None
-    ) -> MetadataOnlyDatasetsPage:
+    ) -> ListGradeCDatasetsPage:
         page_size = self._tool_config.details.page_size
         start = (page - 1) * page_size
-        return MetadataOnlyDatasetsPage(
+        return ListGradeCDatasetsPage(
             note=note,
             page=page,
             page_size=page_size,

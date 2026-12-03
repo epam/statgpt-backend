@@ -7,7 +7,7 @@ Lists one agency's metadata-only (Grade C) datasets for the agent page by page, 
 ## ADDED Requirements
 
 ### Requirement: Lists one agency's published metadata-only datasets
-The Metadata-Only Datasets tool (`type: METADATA_ONLY_DATASETS`, channel config field `metadata_only_datasets`) SHALL take a required `agency` and a 1-based `page` (default 1) and SHALL list the channel's published discovery records (status `INDEXED` or `OUTDATED`, see `discovery-dataset-records`) whose agency matches `agency` ignoring case and surrounding or repeated whitespace. The list SHALL be channel-wide and SHALL NOT depend on the caller.
+The List Grade C Datasets tool (`type: LIST_GRADE_C_DATASETS`, channel config field `list_grade_c_datasets`) SHALL take a required `agency` and a 1-based `page` (default 1) and SHALL list the channel's published discovery records (status `INDEXED` or `OUTDATED`, see `discovery-dataset-records`) whose agency matches `agency` ignoring case and surrounding or repeated whitespace. The list SHALL be channel-wide and SHALL NOT depend on the caller.
 
 #### Scenario: Agency matched ignoring case
 - **WHEN** channel `alpha` has 3 published records of agency `Bank of Example (BOE)` and the agent calls the tool with `agency` = `bank of example  (boe)`
@@ -115,7 +115,7 @@ When building or uploading the CSV fails, the tool SHALL log the failure and sti
 The tool SHALL be given to the Supreme Agent and listed over MCP only while the channel's discovery lookup is available (see `discovery-search`), the same gate under which the Available Datasets tool counts metadata-only datasets. Otherwise it SHALL be left out as if disabled.
 
 #### Scenario: Lookup disabled
-- **WHEN** a channel configures an enabled `metadata_only_datasets` tool and its `discoveryDatasets.enabled` is false
+- **WHEN** a channel configures an enabled `list_grade_c_datasets` tool and its `discoveryDatasets.enabled` is false
 - **THEN** neither the Supreme Agent's tool list nor the MCP tool list contains the tool
 
 ### Requirement: MCP result

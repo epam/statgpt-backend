@@ -1,4 +1,4 @@
-"""The metadata-only datasets tool over MCP: served by the LangChain-backed default, with the same
+"""The List Grade C Datasets tool over MCP: served by the LangChain-backed default, with the same
 page as the agent gets and no CSV, since an MCP call has no chat response to attach to."""
 
 import json
@@ -10,12 +10,12 @@ from fastmcp.exceptions import ToolError
 from mcp.types import TextContent
 
 import statgpt.app.chains  # noqa: F401  # registers the LangChain tools
-from statgpt.app.chains.datasets_meta import metadata_only_datasets_tool as tool_module
+from statgpt.app.chains.datasets_meta import list_grade_c_datasets_tool as tool_module
 from statgpt.app.mcp.provider import ChannelToolProvider, _build_mcp_inputs
 from statgpt.app.mcp.tools import LangChainMcpTool, StatGptMcpTool
 from statgpt.common.schemas import ChannelConfig, DiscoveryDatasetListing
 
-_TOOL_NAME = "Metadata_Only_Datasets"
+_TOOL_NAME = "List_GradeC_Datasets"
 _AGENCY = "Bank of Example (BOE)"
 
 
@@ -23,8 +23,8 @@ def _channel_config(lookup_enabled: bool = True) -> ChannelConfig:
     return ChannelConfig.model_validate(
         {
             "supremeAgent": {"name": "T", "domain": "D", "terminologyDomain": "T"},
-            "metadataOnlyDatasets": {
-                "type": "METADATA_ONLY_DATASETS",
+            "listGradeCDatasets": {
+                "type": "LIST_GRADE_C_DATASETS",
                 "name": _TOOL_NAME,
                 "description": "Lists an agency's metadata-only datasets.",
             },
@@ -82,7 +82,7 @@ def _mcp_tool(data_service: SimpleNamespace) -> StatGptMcpTool:
     auth_context = SimpleNamespace(api_key="user-key")
     inputs = _build_mcp_inputs(auth_context, data_service)  # type: ignore[arg-type]
     return StatGptMcpTool.from_config(
-        config.metadata_only_datasets, config, inputs, auth_context  # type: ignore[arg-type]
+        config.list_grade_c_datasets, config, inputs, auth_context  # type: ignore[arg-type]
     )
 
 

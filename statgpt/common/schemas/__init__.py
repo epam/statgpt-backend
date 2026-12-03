@@ -129,7 +129,7 @@ from .prepared_downloads import PreparedDownloadErrorResponse, PreparedDownloadR
 from .tool_details import (
     DeepResearchQueryCheckConfig,
     FakeCall,
-    MetadataOnlyDatasetsDetails,
+    ListGradeCDatasetsDetails,
     ResumeStagesConfig,
     SdmxQueryAppDetails,
     StagesConfig,
@@ -146,7 +146,7 @@ from .tools import (
     DeepResearchTool,
     DiscoveryDatasetsTool,
     FileRagTool,
-    MetadataOnlyDatasetsTool,
+    ListGradeCDatasetsTool,
     PlainContentTool,
     SdmxQueryAppTool,
     WebSearchAgentTool,

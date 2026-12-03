@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md for the motivation and `specs/metadata-only-datasets-tool/spec.md` for the behavior. Current state that shapes the approach:
+See proposal.md for the motivation and `specs/list-grade-c-datasets-tool/spec.md` for the behavior. Current state that shapes the approach:
 
 - Discovery records live in `discovery_datasets` with a generated, lower-cased `agency_key`. `DiscoveryDatasetService` (`statgpt/common/services/discovery_dataset.py`) already matches an agency through that key (`_filters(..., agency=...)`), and `get_published_counts_by_agency` defines "published" as indexing status `INDEXED` or `OUTDATED`. The Available Datasets tool reaches it through `ChannelServiceFacade.get_discovery_dataset_counts`.
 - A full record row is heavy: `indicators_coverage` and the two `indicators_summary_*calls` JSONB columns can outweigh the descriptive fields many times over.
@@ -61,7 +61,7 @@ The tool returns a Pydantic model serialized with `model_dump_json(exclude_none=
 
 ### Gate in `ChannelConfig.tools`
 
-`ChannelConfig.tools` drops the `metadata_only_datasets` tool while `is_discovery_lookup_available` is false, the same way it drops disabled tools. That one place covers the agent, MCP listing, MCP call resolution and the out-of-scope checker.
+`ChannelConfig.tools` drops the `list_grade_c_datasets` tool while `is_discovery_lookup_available` is false, the same way it drops disabled tools. That one place covers the agent, MCP listing, MCP call resolution and the out-of-scope checker.
 
 - *Alternative*: a config validator that rejects the tool without an enabled discovery block. Too strict: admins toggle `discoveryDatasets.enabled` at runtime, and the config would become invalid.
 - *Alternative*: let the tool answer "unavailable". The agent would still see the tool and waste iterations on it.
@@ -81,7 +81,7 @@ The tool returns a Pydantic model serialized with `model_dump_json(exclude_none=
 ## Migration Plan
 
 - No database migration and no new environment variables.
-- Deploy, then add a `metadata_only_datasets` block to the channels that should offer the tool. Channels without the block are unaffected apart from the iteration default.
+- Deploy, then add a `list_grade_c_datasets` block to the channels that should offer the tool. Channels without the block are unaffected apart from the iteration default.
 - Rollback: remove or disable the tool block. To restore the old iteration budget, set `max_agent_iterations: 5`.
 
 ## Open Questions

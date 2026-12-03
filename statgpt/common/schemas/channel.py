@@ -33,7 +33,7 @@ from .tools import (
     DeepResearchTool,
     DiscoveryDatasetsTool,
     FileRagTool,
-    MetadataOnlyDatasetsTool,
+    ListGradeCDatasetsTool,
     PlainContentTool,
     SdmxQueryAppTool,
     TermDefinitionsTool,
@@ -365,7 +365,7 @@ class ChannelConfig(BaseYamlModel):
     available_terms: AvailableTermsTool | None = Field(None)
     data_query: DataQueryTool | None = Field(default=None)
     file_rag: FileRagTool | None = Field(None)
-    metadata_only_datasets: MetadataOnlyDatasetsTool | None = Field(
+    list_grade_c_datasets: ListGradeCDatasetsTool | None = Field(
         default=None,
         description=(
             "Lists one agency's metadata-only (discovery, Grade C) datasets, page by page."
@@ -399,7 +399,7 @@ class ChannelConfig(BaseYamlModel):
             'available_terms',
             'data_query',
             'file_rag',
-            'metadata_only_datasets',
+            'list_grade_c_datasets',
             'plain_content',
             'sdmx_query_app',
             'datasets_metadata_app',
@@ -417,7 +417,7 @@ class ChannelConfig(BaseYamlModel):
         if not self.is_discovery_lookup_available:
             # Metadata-only datasets surface in chat only through the discovery lookup, so the
             # tool listing them is withdrawn together with it.
-            tools = [tool for tool in tools if tool.type != ToolTypes.METADATA_ONLY_DATASETS]
+            tools = [tool for tool in tools if tool.type != ToolTypes.LIST_GRADE_C_DATASETS]
         return tools
 
     @property

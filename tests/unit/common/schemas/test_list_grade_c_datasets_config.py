@@ -1,4 +1,4 @@
-"""Tests for the metadata-only datasets tool configuration.
+"""Tests for the List Grade C Datasets tool configuration.
 
 The tool lists what only the discovery lookup surfaces in chat, so it must come and go with that
 lookup rather than with its own `enabled` flag alone.
@@ -6,7 +6,7 @@ lookup rather than with its own `enabled` flag alone.
 
 from statgpt.common.schemas import (
     ChannelConfig,
-    MetadataOnlyDatasetsTool,
+    ListGradeCDatasetsTool,
     SupremeAgentConfig,
     ToolTypes,
 )
@@ -14,8 +14,8 @@ from statgpt.common.schemas import (
 _SUPREME_AGENT = {"name": "T", "domain": "D", "terminologyDomain": "T"}
 
 _TOOL_BLOCK = {
-    "type": "METADATA_ONLY_DATASETS",
-    "name": "metadata_only_datasets",
+    "type": "LIST_GRADE_C_DATASETS",
+    "name": "list_grade_c_datasets",
     "description": "d",
 }
 
@@ -36,7 +36,7 @@ def _discovery_block(enabled: bool = True) -> dict[str, object]:
 def _config(discovery: dict[str, object] | None) -> ChannelConfig:
     details: dict[str, object] = {
         "supremeAgent": _SUPREME_AGENT,
-        "metadataOnlyDatasets": _TOOL_BLOCK,
+        "listGradeCDatasets": _TOOL_BLOCK,
     }
     if discovery is not None:
         details["discoveryDatasets"] = discovery
@@ -48,15 +48,15 @@ def _tool_types(tools: list) -> set[ToolTypes]:
 
 
 def test_a_minimal_block_gets_the_defaults() -> None:
-    tool = MetadataOnlyDatasetsTool.model_validate(_TOOL_BLOCK)
+    tool = ListGradeCDatasetsTool.model_validate(_TOOL_BLOCK)
 
-    assert tool.type == ToolTypes.METADATA_ONLY_DATASETS
+    assert tool.type == ToolTypes.LIST_GRADE_C_DATASETS
     assert tool.details.page_size == 25
     assert tool.details.csv_attachment_title == "{agency} datasets"
 
 
 def test_the_defaults_can_be_overridden() -> None:
-    tool = MetadataOnlyDatasetsTool.model_validate(
+    tool = ListGradeCDatasetsTool.model_validate(
         {**_TOOL_BLOCK, "details": {"pageSize": 10, "csvAttachmentTitle": "{agency} list"}}
     )
 
@@ -67,22 +67,22 @@ def test_the_defaults_can_be_overridden() -> None:
 def test_the_tool_is_offered_while_the_lookup_is_available() -> None:
     config = _config(_discovery_block())
 
-    assert ToolTypes.METADATA_ONLY_DATASETS in _tool_types(config.tools)
-    assert ToolTypes.METADATA_ONLY_DATASETS in _tool_types(config.agent_tools)
+    assert ToolTypes.LIST_GRADE_C_DATASETS in _tool_types(config.tools)
+    assert ToolTypes.LIST_GRADE_C_DATASETS in _tool_types(config.agent_tools)
 
 
 def test_the_tool_is_withdrawn_without_a_discovery_block() -> None:
     config = _config(None)
 
-    assert ToolTypes.METADATA_ONLY_DATASETS not in _tool_types(config.tools)
-    assert ToolTypes.METADATA_ONLY_DATASETS not in _tool_types(config.agent_tools)
+    assert ToolTypes.LIST_GRADE_C_DATASETS not in _tool_types(config.tools)
+    assert ToolTypes.LIST_GRADE_C_DATASETS not in _tool_types(config.agent_tools)
 
 
 def test_the_tool_is_withdrawn_while_the_lookup_is_disabled() -> None:
     config = _config(_discovery_block(enabled=False))
 
-    assert ToolTypes.METADATA_ONLY_DATASETS not in _tool_types(config.tools)
-    assert ToolTypes.METADATA_ONLY_DATASETS not in _tool_types(config.agent_tools)
+    assert ToolTypes.LIST_GRADE_C_DATASETS not in _tool_types(config.tools)
+    assert ToolTypes.LIST_GRADE_C_DATASETS not in _tool_types(config.agent_tools)
 
 
 def test_the_agent_iteration_budget_defaults_to_seven() -> None:

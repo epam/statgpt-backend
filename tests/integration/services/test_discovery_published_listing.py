@@ -1,4 +1,4 @@
-"""The published records of one agency, as the metadata-only datasets tool lists them."""
+"""The published records of one agency, as the List Grade C Datasets tool lists them."""
 
 from collections.abc import AsyncIterator
 from uuid import uuid4

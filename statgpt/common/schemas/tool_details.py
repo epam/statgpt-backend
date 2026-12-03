@@ -491,7 +491,7 @@ class AvailableDatasetsDetails(BaseToolDetails):
     )
 
 
-class MetadataOnlyDatasetsDetails(BaseToolDetails):
+class ListGradeCDatasetsDetails(BaseToolDetails):
     page_size: PositiveInt = Field(
         default=25,
         description="How many of the agency's metadata-only datasets one page of the tool lists.",

@@ -8,18 +8,18 @@ import pandas as pd
 import pytest
 from pydantic import ValidationError
 
-from statgpt.app.chains.datasets_meta import metadata_only_datasets_tool as tool_module
-from statgpt.app.chains.datasets_meta.metadata_only_datasets_tool import (
+from statgpt.app.chains.datasets_meta import list_grade_c_datasets_tool as tool_module
+from statgpt.app.chains.datasets_meta.list_grade_c_datasets_tool import (
     CSV_ATTACHED_NOTE,
     CSV_COLUMNS,
-    MetadataOnlyDatasetsArgs,
-    MetadataOnlyDatasetsTool,
+    ListGradeCDatasetsArgs,
+    ListGradeCDatasetsTool,
 )
 from statgpt.app.chains.supreme_agent import ToolCaller
 from statgpt.app.config import ChainParametersConfig
 from statgpt.common.schemas import ChannelConfig, DiscoveryDatasetListing, InvocationSource
-from statgpt.common.schemas import MetadataOnlyDatasetsTool as MetadataOnlyDatasetsToolConfig
-from statgpt.common.schemas.tool_details import MetadataOnlyDatasetsDetails
+from statgpt.common.schemas import ListGradeCDatasetsTool as ListGradeCDatasetsToolConfig
+from statgpt.common.schemas.tool_details import ListGradeCDatasetsDetails
 
 _AGENCY = "Bank of Example (BOE)"
 _CSV_URL = "files/bucket/Bank_of_Example_BOE.csv"
@@ -97,17 +97,17 @@ def _inputs(
     }
 
 
-def _tool(**details: object) -> MetadataOnlyDatasetsTool:
-    config = MetadataOnlyDatasetsToolConfig(
-        name="Metadata_Only_Datasets",
+def _tool(**details: object) -> ListGradeCDatasetsTool:
+    config = ListGradeCDatasetsToolConfig(
+        name="List_GradeC_Datasets",
         description="Metadata-only datasets.",
-        details=MetadataOnlyDatasetsDetails(**details),
+        details=ListGradeCDatasetsDetails(**details),
     )
-    return MetadataOnlyDatasetsTool.from_config(config, SimpleNamespace())  # type: ignore[arg-type]
+    return ListGradeCDatasetsTool.from_config(config, SimpleNamespace())  # type: ignore[arg-type]
 
 
 async def _call(
-    tool: MetadataOnlyDatasetsTool, inputs: dict, agency: str = _AGENCY, page: int = 1
+    tool: ListGradeCDatasetsTool, inputs: dict, agency: str = _AGENCY, page: int = 1
 ) -> dict:
     content, _ = await tool._arun(inputs=inputs, agency=agency, page=page)
     return json.loads(content)
@@ -121,18 +121,18 @@ def _attachments(inputs: dict) -> list:
 
 
 def test_the_page_defaults_to_the_first():
-    assert MetadataOnlyDatasetsArgs(inputs={}, agency=_AGENCY).page == 1
+    assert ListGradeCDatasetsArgs(inputs={}, agency=_AGENCY).page == 1
 
 
 def test_a_page_below_one_is_rejected():
     with pytest.raises(ValidationError, match="page"):
-        MetadataOnlyDatasetsArgs(inputs={}, agency=_AGENCY, page=0)
+        ListGradeCDatasetsArgs(inputs={}, agency=_AGENCY, page=0)
 
 
 async def test_a_page_below_one_is_rejected_before_the_tool_runs():
     inputs = _inputs(_listings(3))
     tool_call = {
-        "name": "Metadata_Only_Datasets",
+        "name": "List_GradeC_Datasets",
         "args": {"agency": _AGENCY, "page": 0, "inputs": inputs},
         "id": "call-1",
         "type": "tool_call",
@@ -364,9 +364,9 @@ def test_every_response_gets_new_tool_instances():
     config = ChannelConfig.model_validate(
         {
             "supremeAgent": {"name": "T", "domain": "D", "terminologyDomain": "T"},
-            "metadataOnlyDatasets": {
-                "type": "METADATA_ONLY_DATASETS",
-                "name": "Metadata_Only_Datasets",
+            "listGradeCDatasets": {
+                "type": "LIST_GRADE_C_DATASETS",
+                "name": "List_GradeC_Datasets",
                 "description": "d",
             },
             "discoveryDatasets": {
@@ -381,8 +381,8 @@ def test_every_response_gets_new_tool_instances():
         }
     )
 
-    def metadata_only_tool(caller: ToolCaller) -> MetadataOnlyDatasetsTool:
-        [tool] = [t for t in caller.tools if isinstance(t, MetadataOnlyDatasetsTool)]
+    def metadata_only_tool(caller: ToolCaller) -> ListGradeCDatasetsTool:
+        [tool] = [t for t in caller.tools if isinstance(t, ListGradeCDatasetsTool)]
         return tool
 
     first = metadata_only_tool(ToolCaller.from_config(config))
