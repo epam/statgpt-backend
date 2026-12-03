@@ -2,12 +2,12 @@
 
 ## Purpose
 
-Lists one agency's metadata-only (Grade C) datasets for the agent page by page, and hands the user the agency's full list as a CSV attachment, so the agent can answer which datasets an agency has without loading the whole list into its context.
+Lists one agency's discovery datasets (today, the metadata-only Grade C ones) for the agent page by page, and hands the user the agency's full list as a CSV attachment, so the agent can answer which datasets an agency has without loading the whole list into its context.
 
 ## ADDED Requirements
 
 ### Requirement: Lists one agency's published metadata-only datasets
-The List Grade C Datasets tool (`type: LIST_GRADE_C_DATASETS`, channel config field `list_grade_c_datasets`) SHALL take a required `agency` and a 1-based `page` (default 1) and SHALL list the channel's published discovery records (status `INDEXED` or `OUTDATED`, see `discovery-dataset-records`) whose agency matches `agency` ignoring case and surrounding or repeated whitespace. The list SHALL be channel-wide and SHALL NOT depend on the caller.
+The List Discovery Datasets tool (`type: LIST_DISCOVERY_DATASETS`, channel config field `list_discovery_datasets`) SHALL take a required `agency` and a 1-based `page` (default 1) and SHALL list the channel's published discovery records (status `INDEXED` or `OUTDATED`, see `discovery-dataset-records`) whose agency matches `agency` ignoring case and surrounding or repeated whitespace. The list SHALL be channel-wide and SHALL NOT depend on the caller.
 
 #### Scenario: Agency matched ignoring case
 - **WHEN** channel `alpha` has 3 published records of agency `Bank of Example (BOE)` and the agent calls the tool with `agency` = `bank of example  (boe)`
@@ -76,7 +76,7 @@ In the chat flow, the tool SHALL attach to the response a CSV of all of the agen
 - **THEN** the response to the agent lists 25 records and the attached CSV has 60 data rows and no `dataset_id` column
 
 ### Requirement: CSV attachment title
-The CSV attachment SHALL be titled by `details.csv_attachment_title` (default `{agency} datasets`), with `{agency}` replaced by the agency's stored spelling.
+The CSV attachment SHALL be titled by `details.csv_attachment_title` (default `{agency} datasets`), with `{agency}` replaced by the agency's spelling as the Available Datasets tool reports it.
 
 #### Scenario: Default title
 - **WHEN** the tool config sets no `csv_attachment_title` and the agency's records are stored as `Bank of Example (BOE)`
@@ -115,7 +115,7 @@ When building or uploading the CSV fails, the tool SHALL log the failure and sti
 The tool SHALL be given to the Supreme Agent and listed over MCP only while the channel's discovery lookup is available (see `discovery-search`), the same gate under which the Available Datasets tool counts metadata-only datasets. Otherwise it SHALL be left out as if disabled.
 
 #### Scenario: Lookup disabled
-- **WHEN** a channel configures an enabled `list_grade_c_datasets` tool and its `discoveryDatasets.enabled` is false
+- **WHEN** a channel configures an enabled `list_discovery_datasets` tool and its `discoveryDatasets.enabled` is false
 - **THEN** neither the Supreme Agent's tool list nor the MCP tool list contains the tool
 
 ### Requirement: MCP result
@@ -125,13 +125,32 @@ Over MCP, the tool SHALL return the same response as the agent tool, as text, an
 - **WHEN** an MCP client calls the tool for an agency with 30 published records
 - **THEN** the result is the JSON of page 1 as one text block, without a `note`, and no file is uploaded
 
-### Requirement: Agent iteration default leaves room to page
-`supreme_agent.max_agent_iterations` SHALL default to 7, so the agent can page through an agency's list and still have iterations left to answer. A channel that sets the value SHALL keep it.
+### Requirement: Readable result stage
+In the chat flow, the tool's result stage SHALL show the user the requested page as a list: each dataset's name linked to its URL, with its reference area, time coverage and frequency coverage, headed by the page position and the agency's total. It SHALL NOT show the JSON response or the `note`. For an unknown agency the stage SHALL show the not-found message.
 
-#### Scenario: Default
-- **WHEN** a channel config does not set `max_agent_iterations`
-- **THEN** the Supreme Agent runs at most 7 tool-calling iterations in one response
+#### Scenario: Stage of a page
+- **WHEN** page 1 is listed for an agency with 60 published records and `page_size` 25
+- **THEN** the stage lists 25 dataset names linked to their URLs under a heading with page 1 of 3 and 60 datasets, and contains neither the JSON response nor the `note` text
 
-#### Scenario: Explicit value
-- **WHEN** a channel config sets `max_agent_iterations` to 5
-- **THEN** the Supreme Agent runs at most 5 tool-calling iterations in one response
+### Requirement: Requires the Available Datasets tool to name the agencies
+A channel config whose `list_discovery_datasets` tool is enabled SHALL be rejected unless `available_datasets` is configured, enabled and has `details.include_metadata_only_datasets` set to true, because the agent names the agency as the Available Datasets tool does. The error SHALL name both tools and the flag. A disabled `list_discovery_datasets` tool SHALL NOT be checked. Whether the discovery lookup is enabled SHALL NOT affect this check.
+
+#### Scenario: Valid pairing
+- **WHEN** a channel config enables `list_discovery_datasets` and `available_datasets` with `include_metadata_only_datasets` true
+- **THEN** the config is accepted
+
+#### Scenario: Flag off
+- **WHEN** a channel config enables `list_discovery_datasets` and `available_datasets` with `include_metadata_only_datasets` false
+- **THEN** the config is rejected and the error names `list_discovery_datasets`, `available_datasets` and `include_metadata_only_datasets`
+
+#### Scenario: Available Datasets missing
+- **WHEN** a channel config enables `list_discovery_datasets` and configures no `available_datasets` tool, or a disabled one
+- **THEN** the config is rejected
+
+#### Scenario: Tool disabled
+- **WHEN** a channel config sets `list_discovery_datasets.enabled` to false and `include_metadata_only_datasets` is false
+- **THEN** the config is accepted
+
+#### Scenario: Lookup disabled
+- **WHEN** a channel config pairs the two tools validly and its `discoveryDatasets.enabled` is false
+- **THEN** the config is accepted and the tool is left out of the tool lists
