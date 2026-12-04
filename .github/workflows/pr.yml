@@ -55,7 +55,7 @@ jobs:
 
     steps:
       - name: Maximize build space
-        uses: nepalevov/maximize-build-space@046c48361370e2f3fa758bd2f10c6ce29109ef62 # v1.1.0
+        uses: nepalevov/maximize-build-space@1cee5c5ac2cae961d818c433f68a70345aa9381f # v1.2.0
         if: false # Maximize build space by removing unwanted software if set to true
         with:
           remove-dotnet: "true"
@@ -85,7 +85,7 @@ jobs:
         with:
           lfs: true
 
-      - uses: epam/ai-dial-ci/actions/build_docker@4.13.2
+      - uses: epam/ai-dial-ci/actions/build_docker@5.1.0
         with:
           image-names: ghcr.io/${{ matrix.image-name }}
           image-tags: test
