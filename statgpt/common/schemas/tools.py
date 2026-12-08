@@ -127,7 +127,7 @@ class DiscoveryDatasetsTool(BaseToolConfig):
 
 
 class ListDiscoveryDatasetsTool(BaseToolConfig):
-    """Lists one agency's discovery datasets (today, the metadata-only Grade C ones), page by page."""
+    """Lists one agency's discovery datasets (today, the metadata-only Grade C ones), in one call."""
 
     type: ToolTypes = ToolTypes.LIST_DISCOVERY_DATASETS
     details: ListDiscoveryDatasetsDetails = Field(default_factory=ListDiscoveryDatasetsDetails)

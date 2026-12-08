@@ -1,16 +1,13 @@
 """The List Discovery Datasets tool over MCP: served by the LangChain-backed default, with the same
-page as the agent gets and no CSV, since an MCP call has no chat response to attach to."""
+whole list as the agent gets."""
 
 import json
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock
 
-import pytest
-from fastmcp.exceptions import ToolError
 from mcp.types import TextContent
 
 import statgpt.app.chains  # noqa: F401  # registers the LangChain tools
-from statgpt.app.chains.datasets_meta import list_discovery_datasets_tool as tool_module
 from statgpt.app.mcp.provider import ChannelToolProvider, _build_mcp_inputs
 from statgpt.app.mcp.tools import LangChainMcpTool, StatGptMcpTool
 from statgpt.common.schemas import ChannelConfig, DiscoveryAgencyTotal, DiscoveryDatasetListing
@@ -62,13 +59,13 @@ def _listing(index: int) -> DiscoveryDatasetListing:
     )
 
 
-def _data_service(count: int, page_size: int = 25) -> SimpleNamespace:
+def _data_service(count: int) -> SimpleNamespace:
     return SimpleNamespace(
         get_published_discovery_agency_total=AsyncMock(
             return_value=DiscoveryAgencyTotal(agency=_AGENCY, total=count)
         ),
         get_published_discovery_datasets=AsyncMock(
-            return_value=[_listing(index) for index in range(1, min(count, page_size) + 1)]
+            return_value=[_listing(index) for index in range(1, count + 1)]
         ),
         get_discovery_dataset_counts=AsyncMock(return_value={_AGENCY: count}),
     )
@@ -100,7 +97,7 @@ async def test_listed_through_the_langchain_wrapper_while_the_lookup_is_availabl
 
     [tool] = [tool for tool in tools if tool.name == _TOOL_NAME]
     assert isinstance(tool, LangChainMcpTool)
-    assert set(tool.parameters["properties"]) == {"agency", "page"}
+    assert set(tool.parameters["properties"]) == {"agency"}
     assert tool.parameters["required"] == ["agency"]
     assert tool.output_schema is None
 
@@ -111,31 +108,24 @@ async def test_not_listed_while_the_lookup_is_disabled(monkeypatch):
     assert _TOOL_NAME not in {tool.name for tool in tools}
 
 
-async def test_a_call_returns_the_page_as_one_text_block_without_a_csv(monkeypatch):
-    storage_factory = MagicMock(side_effect=AssertionError("an MCP call must not upload"))
-    monkeypatch.setattr(tool_module, "attachments_storage_factory", storage_factory)
-
+async def test_a_call_returns_the_whole_list_as_one_text_block():
     data_service = _data_service(30)
 
     result = await _mcp_tool(data_service).run({"agency": _AGENCY})
 
     [block] = result.content
     assert isinstance(block, TextContent)
-    page = json.loads(block.text)
-    assert "note" not in page
-    assert page["total_datasets"] == 30
-    assert len(page["datasets"]) == 25
-    storage_factory.assert_not_called()
-    data_service.get_published_discovery_datasets.assert_awaited_once_with(
-        _AGENCY, offset=0, limit=25
-    )
+    listing = json.loads(block.text)
+    assert set(listing) == {"total_datasets", "datasets"}
+    assert listing["total_datasets"] == 30
+    assert len(listing["datasets"]) == 30
+    data_service.get_published_discovery_datasets.assert_awaited_once_with(_AGENCY)
 
 
-async def test_a_page_below_one_is_rejected_as_invalid_arguments():
+async def test_a_stale_page_argument_is_ignored():
     data_service = _data_service(30)
 
-    with pytest.raises(ToolError, match="Invalid arguments"):
-        await _mcp_tool(data_service).run({"agency": _AGENCY, "page": 0})
+    result = await _mcp_tool(data_service).run({"agency": _AGENCY, "page": 0})
 
-    data_service.get_published_discovery_agency_total.assert_not_awaited()
-    data_service.get_published_discovery_datasets.assert_not_awaited()
+    [block] = result.content
+    assert len(json.loads(block.text)["datasets"]) == 30
