@@ -144,20 +144,6 @@ async def test_an_agency_without_published_records_lists_nothing(
     assert await _listing(async_session_factory, channel_ids[0], "Unknown agency") == []
 
 
-async def test_a_page_holds_the_records_at_its_positions(
-    async_session_factory: async_sessionmaker[AsyncSession], channel_ids: tuple[int, int]
-) -> None:
-    async with async_session_factory() as session:
-        service = DiscoveryDatasetService(session)
-        first = await service.get_published_by_agency(channel_ids[0], _AGENCY, offset=0, limit=2)
-        second = await service.get_published_by_agency(channel_ids[0], _AGENCY, offset=2, limit=2)
-        beyond = await service.get_published_by_agency(channel_ids[0], _AGENCY, offset=4, limit=2)
-
-    assert [item.name for item in first] == ["balance of payments", "Prices"]
-    assert [item.name for item in second] == ["Trade"]
-    assert beyond == []
-
-
 async def test_the_agency_total_counts_the_published_records_under_the_counted_spelling(
     async_session_factory: async_sessionmaker[AsyncSession], channel_ids: tuple[int, int]
 ) -> None:

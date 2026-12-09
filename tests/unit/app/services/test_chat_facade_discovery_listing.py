@@ -50,31 +50,17 @@ def _patched_service(service: MagicMock) -> Iterator[tuple[MagicMock, MagicMock]
         yield service_cls, session
 
 
-async def test_lists_a_page_through_the_discovery_service_with_the_channel_id() -> None:
+async def test_lists_the_agency_through_the_discovery_service_with_the_channel_id() -> None:
     listing = [_listing("BOP"), _listing("TRD")]
     service = MagicMock()
     service.get_published_by_agency = AsyncMock(return_value=listing)
 
     with _patched_service(service) as (service_cls, session):
-        result = await _facade().get_published_discovery_datasets("boe", offset=25, limit=25)
+        result = await _facade().get_published_discovery_datasets("boe")
 
     assert result == listing
     service_cls.assert_called_once_with(session, session_lock=None)
-    service.get_published_by_agency.assert_awaited_once_with(
-        _CHANNEL_ID, "boe", offset=25, limit=25
-    )
-
-
-async def test_lists_the_whole_list_by_default() -> None:
-    service = MagicMock()
-    service.get_published_by_agency = AsyncMock(return_value=[])
-
-    with _patched_service(service):
-        await _facade().get_published_discovery_datasets("boe")
-
-    service.get_published_by_agency.assert_awaited_once_with(
-        _CHANNEL_ID, "boe", offset=0, limit=None
-    )
+    service.get_published_by_agency.assert_awaited_once_with(_CHANNEL_ID, "boe")
 
 
 async def test_counts_the_agency_through_the_discovery_service_with_the_channel_id() -> None:
