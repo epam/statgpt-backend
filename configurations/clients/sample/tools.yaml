@@ -292,21 +292,16 @@ tools:
       Use this tool when the user asks which datasets an agency has, or for the metadata-only datasets of an agency
       that the `Available_Datasets` tool only counts. Pass the agency as the `Available_Datasets` tool names it.
 
-      The tool returns one page of the agency's list together with the total number of datasets and pages. The user
-      also receives the agency's full list as an attached CSV file, so fetch further pages only when the user needs
-      them listed in the chat.
-    # Over MCP no CSV is attached, so the MCP description leaves it out.
+      The tool returns all of the agency's metadata-only datasets in one call, together with their total number.
     mcpName: "list_metadata_only_datasets"
     mcpDescription: >-
       Lists the metadata-only datasets of one agency (provider): datasets known by their metadata only, whose values
       the `Query_Data` tool cannot return. Each dataset comes with its name, description, link to its official
       source, and its reference area, time and frequency coverage.
 
-      Pass the agency as the `Available_Datasets` tool names it. Returns one page of the agency's list together with
-      the total number of datasets and pages; request further pages with `page`.
+      Pass the agency as the `Available_Datasets` tool names it. Returns all of the agency's metadata-only datasets in
+      one call, together with their total number.
     details:
-      pageSize: 25
-      csvAttachmentTitle: "{agency} datasets"
       stagesConfig:
         toolCallName: "Listing the datasets of '{agency}'"
         toolResultName: "Datasets of '{agency}'"
