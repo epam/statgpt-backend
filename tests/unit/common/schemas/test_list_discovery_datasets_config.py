@@ -68,21 +68,19 @@ def _tool_types(tools: list) -> set[ToolTypes]:
     return {tool.type for tool in tools}
 
 
-def test_a_minimal_block_gets_the_defaults() -> None:
+def test_a_minimal_block_is_accepted() -> None:
     tool = ListDiscoveryDatasetsTool.model_validate(_TOOL_BLOCK)
 
     assert tool.type == ToolTypes.LIST_DISCOVERY_DATASETS
-    assert tool.details.page_size == 25
-    assert tool.details.csv_attachment_title == "{agency} datasets"
 
 
-def test_the_defaults_can_be_overridden() -> None:
+def test_the_removed_paging_and_csv_details_are_ignored() -> None:
     tool = ListDiscoveryDatasetsTool.model_validate(
         {**_TOOL_BLOCK, "details": {"pageSize": 10, "csvAttachmentTitle": "{agency} list"}}
     )
 
-    assert tool.details.page_size == 10
-    assert tool.details.csv_attachment_title == "{agency} list"
+    assert not hasattr(tool.details, "page_size")
+    assert not hasattr(tool.details, "csv_attachment_title")
 
 
 def test_the_tool_is_offered_while_the_lookup_is_available() -> None:

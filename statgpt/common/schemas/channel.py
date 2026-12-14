@@ -367,8 +367,8 @@ class ChannelConfig(BaseYamlModel):
     list_discovery_datasets: ListDiscoveryDatasetsTool | None = Field(
         default=None,
         description=(
-            "Lists one agency's discovery datasets (today, the metadata-only Grade C ones), page by"
-            " page. Offered only while the `discovery_datasets` lookup is enabled. Requires an enabled"
+            "Lists one agency's discovery datasets (today, the metadata-only Grade C ones), in one"
+            " call. Offered only while the `discovery_datasets` lookup is enabled. Requires an enabled"
             " `available_datasets` tool with `include_metadata_only_datasets`, which names the agencies."
         ),
     )
