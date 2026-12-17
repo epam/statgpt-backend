@@ -395,7 +395,10 @@ class ChannelCompletion(ChatCompletion):
 
     @staticmethod
     def set_dial_state(state: dict, choice: Choice) -> None:
-        # the state may carry Deep Research progress (up to ~1 MB), so log only its shape
-        size = len(json.dumps(state, default=str))
-        _log.info(f"setting DIAL state: keys={sorted(state)}, size={size} chars")
+        # Deep Research progress may take up to ~1 MB: log its size instead of its content.
+        loggable = dict(state)
+        if (session := loggable.get(StateVarsConfig.DEEP_RESEARCH_SESSION)) is not None:
+            size = len(json.dumps(session, default=str))
+            loggable[StateVarsConfig.DEEP_RESEARCH_SESSION] = f"<{size} chars>"
+        _log.info(f"setting following DIAL state: {loggable}")
         choice.set_state(state)
