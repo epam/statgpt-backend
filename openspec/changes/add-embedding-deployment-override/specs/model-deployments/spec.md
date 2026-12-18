@@ -5,7 +5,7 @@ Defines how configs name LLMs and embeddings models, and how an environment maps
 ## ADDED Requirements
 
 ### Requirement: Configs name models by a logical name
-Every model that a config names SHALL be named by a logical name from the backend's list of supported models, such as `gpt-5.4-2026-03-05` or `text-embedding-3-large`. This applies to LLM model configs in channel and tool configs, to the channel's embeddings model (`llm_model`), and to the defaults `LANGCHAIN_DEFAULT_MODEL` and `LANGCHAIN_EMBEDDING_DEFAULT_MODEL`. A DIAL deployment id that is not a logical name, such as `azure.gpt-5.4`, SHALL be rejected as a model name.
+Every model that a config names SHALL be named by a logical name from the backend's list of supported models, such as `gpt-5.4-2026-03-05` or `text-embedding-3-large`. This applies to LLM model configs in channel and tool configs, to the channel's embeddings model (`llm_model`), and to the defaults `LANGCHAIN_DEFAULT_MODEL` and `LANGCHAIN_EMBEDDING_DEFAULT_MODEL`. A DIAL deployment id that is not a logical name, such as `azure.gpt-5.4`, SHALL be rejected as a model name. This requirement covers models only: config fields that name a DIAL application, such as the Deep Research or web search deployment, take a DIAL deployment id directly.
 
 #### Scenario: LLM config names a DIAL deployment id
 - **WHEN** a channel config sets an LLM model config with `deployment: azure.gpt-5.4`
@@ -34,8 +34,12 @@ Each supported model SHALL have its own env var that sets the DIAL deployment id
 - **WHEN** `LLM_MODELS_GPT_5_4_2026_03_05` is set to an empty string and a config names `gpt-5.4-2026-03-05`
 - **THEN** the backend sends that model's requests to the DIAL deployment `gpt-5.4-2026-03-05`
 
-### Requirement: The deployment id changes only the deployment called
-Setting a model's deployment env var SHALL change only the DIAL deployment that the backend calls. Everything that identifies the model SHALL keep its logical name: config validation, the rules that depend on the model family (such as the GPT-5 parameter rules), and the embeddings model name stored with an exported index and compared when an index is imported. An environment SHALL point a model's env var only at a deployment of the same model, because indexes built with one embeddings model cannot be searched with another.
+### Requirement: The model keeps its logical name
+Setting a model's deployment env var SHALL NOT change how the backend identifies the model. These SHALL keep the logical name: config validation, the rules that depend on the model family (such as the GPT-5 parameter rules), and the embeddings model name stored with an exported index and compared when an index is imported. The token usage, the call durations and the pricing lookup of an LLM call SHALL name the DIAL deployment id that was called, because DIAL prices a deployment by its id.
+
+#### Scenario: Pricing of a renamed LLM deployment
+- **WHEN** `LLM_MODELS_GPT_5_4_2026_03_05=azure.gpt-5.4` is set and a call to `gpt-5.4-2026-03-05` finishes
+- **THEN** the token usage of that call names the deployment `azure.gpt-5.4`, and its price comes from the DIAL pricing of `azure.gpt-5.4`
 
 #### Scenario: Index export from before the rename
 - **WHEN** an index was exported while `EMBEDDING_MODELS_TEXT_EMBEDDING_3_LARGE` was not set, and it is imported into the same channel after the env var is set to `azure.text-embedding-3-large`

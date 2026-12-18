@@ -1,6 +1,6 @@
 ## Context
 
-`LLMModelsEnum` (`statgpt/common/config/llm_models.py`) lists the supported LLMs by logical name. Its `deployment_id` property returns `os.getenv(f"LLM_MODELS_{self.name}", self.value)`, and `get_chat_model` (`statgpt/common/utils/models.py`) passes it to `AzureChatOpenAI` as `azure_deployment`. Everything else (config validation, `is_gpt_5_family`) uses the enum member.
+`LLMModelsEnum` (`statgpt/common/config/llm_models.py`) lists the supported LLMs by logical name. Its `deployment_id` property returns `os.getenv(f"LLM_MODELS_{self.name}", self.value)`, and `get_chat_model` (`statgpt/common/utils/models.py`) passes it to `AzureChatOpenAI` as `azure_deployment`. Config validation and `is_gpt_5_family` use the enum member. Token usage, call durations and the pricing lookup of an LLM call use the deployment id that was called (`LLMCallDurationCallback` and the token usage callback in `statgpt/common/utils/callbacks.py`, and `deployment_id` in `statgpt/admin/services/discovery_summarization.py`), because DIAL prices a deployment by its id.
 
 `EmbeddingModelsEnum` lists one model, `text-embedding-3-large`, and has no such property. `get_embeddings_model` passes `model_config.deployment.value` as `azure_deployment`. It is the only place that builds an embeddings client. `EmbeddingModels` (`statgpt/common/vectorstore/embeddings.py`) builds it from the channel's `llm_model` and keeps the logical name as `EmbeddingModel.name`, which the vector store writes into an index export, compares on import, and records with each embeddings call duration.
 
@@ -37,7 +37,8 @@ The per-model `LLM_MODELS_*` rows in `statgpt/common/README.md` are stale: they 
 
 ## Risks / Trade-offs
 
-- [An env var points at a deployment of a different embeddings model] → Search compares vectors from two models and returns wrong matches, or fails if the vector length differs. The README row and the spec say that the env var must name a deployment of the same model.
+- [An env var points at a deployment of a different embeddings model] → Search compares vectors from two models and returns wrong matches, or fails if the vector length differs. The backend cannot detect this. The README row tells operators that the env var must name a deployment of the same model.
+- [Pre-existing: `EmbeddingModels._AZURE_OPENAI_MODELS` lists `text-embedding-ada-002`, which `EmbeddingModelsEnum` does not] → A channel that names it fails with an enum error instead of "Unknown model name". This change does not touch it.
 - [The env var is set on only one service] → The admin backend (indexing) and the chat backend (search) both build embeddings clients. If only one gets the env var, the other calls the old deployment and fails once DIAL removes it. The README row says to set it on both.
 
 ## Migration Plan
