@@ -20,7 +20,11 @@ from statgpt.app.config import StateVarsConfig
 from statgpt.app.schemas import DeepResearchSession
 from statgpt.app.schemas.dial_app_configuration import StatGPTConfiguration
 from statgpt.app.security import create_auth_context
-from statgpt.app.services.chat_facade import ChannelServiceFacade, build_message_form_schema
+from statgpt.app.services.chat_facade import (
+    ChannelServiceFacade,
+    build_message_configuration,
+    build_message_form_schema,
+)
 from statgpt.app.settings.dial_app import dial_app_settings
 from statgpt.app.utils.dial_exceptions import ForbiddenDeploymentException, RateLimitException
 from statgpt.app.utils.dial_stages import optional_timed_stage
@@ -275,7 +279,7 @@ class ChannelCompletion(ChatCompletion):
                 dial_exception.display_message = (
                     f"{dial_exception.display_message}\n\n{CONTINUE_NOTE}"
                 )
-            await cls._emit_form_schema(
+            await cls._emit_turn_end_controls(
                 service,
                 auth_context,
                 state,
@@ -304,7 +308,7 @@ class ChannelCompletion(ChatCompletion):
         )
 
     @classmethod
-    async def _emit_form_schema(
+    async def _emit_turn_end_controls(
         cls,
         service: ChannelServiceFacade,
         auth_context: AuthContext,
@@ -314,14 +318,25 @@ class ChannelCompletion(ChatCompletion):
         *,
         continue_button: bool,
     ) -> None:
-        """Set the message's form schema: the "Deep research" toggle for the next turn, where Deep
-        Research is available, and the "Continue" button. The SDK allows one form schema per choice.
+        """Send the "Deep research" toggle value for the next turn, where Deep Research is
+        available, and the "Continue" button.
+
+        With `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` the toggle value goes to the message's
+        `custom_fields.configuration` and the form schema holds only the button. Otherwise both
+        share the form schema, as older DIAL Chat releases read the toggle from it; the SDK allows
+        one form schema per choice.
         """
         deep_research: bool | None = None
         if await service.channel_config.is_deep_research_available_for(auth_context):
             deep_research = cls._resolve_deep_research_toggle(state, configuration)
+
+        use_custom_fields = dial_app_settings.dial_use_custom_fields_configuration
+        if use_custom_fields and deep_research is not None:
+            choice.set_configuration(build_message_configuration(deep_research=deep_research))
+
         form_schema = build_message_form_schema(
-            deep_research=deep_research, continue_button=continue_button
+            deep_research=None if use_custom_fields else deep_research,
+            continue_button=continue_button,
         )
         if form_schema is not None:
             choice.set_form_schema(form_schema)
