@@ -14,9 +14,10 @@ class AuthContext(ABC):
 
     # Request-scoped cache of the roles DIAL resolves for the caller. `get_roles` can be called
     # several times per request (e.g. Deep Research availability is checked while building the
-    # configuration, routing the agent, and emitting the toggle form schema), and each miss is a
-    # DIAL user-info round-trip, so the result is memoized on the instance. An auth context is
-    # built per request and pins a single token, so the cache never goes stale within its lifetime.
+    # configuration, routing the agent, and sending the toggle value for the next turn), and each
+    # miss is a DIAL user-info round-trip, so the result is memoized on the instance. An auth
+    # context is built per request and pins a single token, so the cache never goes stale within
+    # its lifetime.
     # `None` means "not resolved yet"; an empty list is a valid (fail-closed) resolved value. Kept
     # as a class-level default so subclasses need not call `super().__init__()`.
     _roles_cache: list[str] | None = None

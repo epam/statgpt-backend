@@ -53,9 +53,10 @@ _dataflow_loader_settings = DataflowLoaderSettings()
 
 _INDICATORS_TOTAL_TOKEN = "{indicators_total}"
 
-# Shared between the static deployment `configuration` field and the per-message toggle form schema:
-# the frontend only updates the existing toggle when the per-message control reuses the exact same
-# property name and title as the configuration field (see `build_message_form_schema`).
+# Shared between the static deployment `configuration` field and the per-message toggle value. In
+# `custom_fields.configuration` DIAL Chat updates the toggle whose name matches the key; with the
+# legacy `form_schema` control, older DIAL Chat releases also need the same title (see
+# `build_message_form_schema`).
 _DEEP_RESEARCH_FIELD = "deep_research"
 _DEEP_RESEARCH_TITLE = "Deep research"
 
@@ -83,10 +84,10 @@ def build_message_form_schema(
 ) -> dict[str, Any] | None:
     """Build the per-message ``custom_content.form_schema``, or ``None`` if it would be empty.
 
-    ``deep_research`` is the value the "Deep research" toggle should have on the next request, or
-    ``None`` when Deep Research is unavailable to the caller. The control reuses the configuration
-    field's name and title and carries that value via ``const`` (the buttons widget the frontend
-    already renders).
+    ``deep_research`` is the legacy toggle control for DIAL Chat releases that read it from the
+    form schema (see ``DIAL_USE_CUSTOM_FIELDS_CONFIGURATION``): the value the "Deep research" toggle
+    should have on the next request, or ``None`` to leave the control out. The control reuses the
+    configuration field's name and title and carries that value via ``const``.
 
     ``continue_button`` adds a submit button that sends "Continue". DIAL Chat renders buttons only
     from a ``button`` or ``starter`` property.
@@ -115,6 +116,15 @@ def build_message_form_schema(
         "MessageForm", (BaseModel,), namespace
     )
     return form_cls.model_json_schema()
+
+
+def build_message_configuration(*, deep_research: bool) -> dict[str, Any]:
+    """Build the per-message ``custom_fields.configuration``.
+
+    ``deep_research`` is the value the "Deep research" toggle should have on the next request.
+    DIAL Chat merges the keys onto the user's configuration, so only the toggle is sent.
+    """
+    return {_DEEP_RESEARCH_FIELD: deep_research}
 
 
 def _substitute_indicators_total(text: str | None, count: int) -> str | None:
