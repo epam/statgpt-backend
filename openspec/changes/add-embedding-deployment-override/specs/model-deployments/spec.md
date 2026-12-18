@@ -35,7 +35,7 @@ Each supported model SHALL have its own env var that sets the DIAL deployment id
 - **THEN** the backend sends that model's requests to the DIAL deployment `gpt-5.4-2026-03-05`
 
 ### Requirement: The model keeps its logical name
-Setting a model's deployment env var SHALL NOT change how the backend identifies the model. These SHALL keep the logical name: config validation, the rules that depend on the model family (such as the GPT-5 parameter rules), and the embeddings model name stored with an exported index and compared when an index is imported. The token usage, the call durations and the pricing lookup of an LLM call SHALL name the DIAL deployment id that was called, because DIAL prices a deployment by its id.
+Setting a model's deployment env var SHALL NOT change how the backend identifies the model. These SHALL keep the logical name: config validation, the rules that depend on the model family (such as the GPT-5 parameter rules), and the embeddings model name stored with an exported index and compared when an index is imported. An LLM call SHALL record the called DIAL deployment id as the deployment of its token usage and of its call duration, and SHALL be priced by that deployment id, because DIAL prices a deployment by its id.
 
 #### Scenario: Pricing of a renamed LLM deployment
 - **WHEN** `LLM_MODELS_GPT_5_4_2026_03_05=azure.gpt-5.4` is set and a call to `gpt-5.4-2026-03-05` finishes

@@ -11,7 +11,7 @@
 
 **Non-Goals:**
 - Letting a config name a DIAL deployment id directly.
-- Changing how token usage or call durations name the deployment.
+- Changing how token usage or call durations name the deployment. With both env vars set, the call durations list the LLM by its called deployment id (`azure.gpt-5.4`) and the embeddings model by its logical name (`text-embedding-3-large`). The mix is accepted: no pricing or usage report depends on the embeddings duration name, and changing it would touch the vector store for no reader's benefit.
 - Checking that the overriding deployment serves the same model.
 
 ## Decisions
