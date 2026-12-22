@@ -2,8 +2,17 @@ import os
 from enum import StrEnum
 
 
+def _deployment_id(env_var: str, logical_name: str) -> str:
+    """The DIAL deployment id set in `env_var`, or the logical name when it is unset or empty."""
+    return os.getenv(env_var) or logical_name
+
+
 class EmbeddingModelsEnum(StrEnum):
     TEXT_EMBEDDING_3_LARGE = "text-embedding-3-large"
+
+    @property
+    def deployment_id(self) -> str:
+        return _deployment_id(env_var=f"EMBEDDING_MODELS_{self.name}", logical_name=self.value)
 
 
 class ReasoningEffortEnum(StrEnum):
@@ -67,7 +76,7 @@ class LLMModelsEnum(StrEnum):
 
     @property
     def deployment_id(self) -> str:
-        return os.getenv(f"LLM_MODELS_{self.name}", self.value)
+        return _deployment_id(env_var=f"LLM_MODELS_{self.name}", logical_name=self.value)
 
     @property
     def is_gpt_41_family(self) -> bool:
