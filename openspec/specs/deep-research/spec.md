@@ -204,7 +204,7 @@ The final report SHALL be appended to the user's answer verbatim, content and at
 - **THEN** the user sees the report exactly as sent, the agent writes nothing after it, and the state holds no session
 
 ### Requirement: Toggle reflects the next turn
-Each assistant message SHALL carry the value the toggle should have on the next request, as the static configuration schema cannot hold it, and only when Deep Research is available to the caller. With `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` on, the value SHALL be sent as `custom_fields.configuration` = `{"deep_research": <bool>}` and SHALL NOT be in `custom_content.form_schema`. With it off (the default, for DIAL Chat releases without epam/ai-dial-chat#10077), it SHALL be a `deep_research` control in `form_schema`, and no `custom_fields.configuration` SHALL be sent.
+Each assistant message SHALL carry the value the toggle should have on the next request, as the static configuration schema cannot hold it, and only when Deep Research is available to the caller. With `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` on, it SHALL be sent only as `custom_fields.configuration` = `{"deep_research": <bool>}`. With it off (the default, for DIAL Chat releases without epam/ai-dial-chat#10077), it SHALL be sent only as a `deep_research` control in `custom_content.form_schema`.
 
 #### Scenario: Control absent
 - **WHEN** an assistant message carries no `deep_research` control, with `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` off
