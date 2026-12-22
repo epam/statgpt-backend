@@ -20,6 +20,7 @@ from statgpt.app.chains.deep_research import DeepResearchFailedError
 from statgpt.app.config import ChainParametersConfig as ParamsConfig
 from statgpt.app.config import StateVarsConfig
 from statgpt.app.schemas.dial_app_configuration import StatGPTConfiguration
+from statgpt.app.settings.dial_app import dial_app_settings
 from statgpt.app.utils.message_history import History
 
 _SESSION_KEY = StateVarsConfig.DEEP_RESEARCH_SESSION
@@ -171,6 +172,7 @@ class _Turn:
     state: dict
     error: DIALException | None
     form_schema: dict | None
+    configuration: dict | None
 
 
 async def _run_turn(
@@ -200,10 +202,14 @@ async def _run_turn(
 
     choice.set_state.assert_called_once()
     assert choice.set_form_schema.call_count <= 1
+    assert choice.set_configuration.call_count <= 1
     form_schema = (
         choice.set_form_schema.call_args.args[0] if choice.set_form_schema.call_args else None
     )
-    return _Turn(choice.set_state.call_args.args[0], error, form_schema)
+    configuration = (
+        choice.set_configuration.call_args.args[0] if choice.set_configuration.call_args else None
+    )
+    return _Turn(choice.set_state.call_args.args[0], error, form_schema, configuration)
 
 
 def _tool_messages_before(error: Exception) -> list:
@@ -221,6 +227,26 @@ def _has_continue_button(form_schema: dict | None) -> bool:
     assert option["dial:widgetOptions"]["submit"] is True
     assert option["dial:widgetOptions"]["populateText"] == "Continue"
     return True
+
+
+@pytest.fixture(params=[False, True], ids=["form-schema-toggle", "custom-fields-toggle"])
+def use_custom_fields(request, monkeypatch) -> bool:
+    """Run the test with both values of `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION`."""
+    monkeypatch.setattr(dial_app_settings, "dial_use_custom_fields_configuration", request.param)
+    return request.param
+
+
+def _toggle(turn: _Turn, *, use_custom_fields: bool) -> bool | None:
+    """The "Deep research" toggle value the turn sent, checking it used only the mode's channel."""
+    properties = turn.form_schema["properties"] if turn.form_schema else {}
+    if use_custom_fields:
+        assert "deep_research" not in properties
+        return turn.configuration["deep_research"] if turn.configuration else None
+    assert turn.configuration is None
+    if "deep_research" not in properties:
+        return None
+    [option] = properties["deep_research"]["oneOf"]
+    return option["const"]
 
 
 @pytest.mark.parametrize(
@@ -263,37 +289,41 @@ async def test_failed_turn_keeps_the_error_shown_to_the_user(monkeypatch, error,
     ],
 )
 async def test_streamed_resumable_failure_carries_the_button_and_the_note(
-    monkeypatch, error, shown
+    monkeypatch, use_custom_fields, error, shown
 ) -> None:
     _patch_chain(monkeypatch, error, tool_messages=_tool_messages_before(error))
 
     turn = await _run_turn(stream=True)
 
     assert _has_continue_button(turn.form_schema)
-    assert "deep_research" in turn.form_schema["properties"]
+    assert _toggle(turn, use_custom_fields=use_custom_fields) is not None
     assert turn.error is not None
     assert turn.error.display_message == f"{shown}\n\n{CONTINUE_NOTE}"
     assert turn.state[StateVarsConfig.ERROR_DISPLAY_MESSAGE] == turn.error.display_message
 
 
-async def test_deep_research_failure_with_a_session_kept_carries_the_button(monkeypatch) -> None:
+async def test_deep_research_failure_with_a_session_kept_carries_the_button(
+    monkeypatch, use_custom_fields
+) -> None:
     error = DeepResearchFailedError()
     _patch_chain(monkeypatch, error, tool_messages=_tool_messages_before(error))
 
     turn = await _run_turn(earlier_messages=(_user("q"), _answer({_SESSION_KEY: _SESSION})))
 
     assert _has_continue_button(turn.form_schema)
-    [toggle] = turn.form_schema["properties"]["deep_research"]["oneOf"]
-    assert toggle["const"] is True
+    assert _toggle(turn, use_custom_fields=use_custom_fields) is True
 
 
-async def test_rate_limit_without_deep_research_gets_a_button_only_schema(monkeypatch) -> None:
+async def test_rate_limit_without_deep_research_gets_a_button_only_schema(
+    monkeypatch, use_custom_fields
+) -> None:
     _patch_chain(monkeypatch, _RATE_LIMIT_ERROR, tool_messages=[_TOOL_CALL, _TOOL_RESPONSE])
 
     turn = await _run_turn(stream=True, deep_research_available=False)
 
     assert _has_continue_button(turn.form_schema)
     assert list(turn.form_schema["properties"]) == ["button"]
+    assert turn.configuration is None
 
 
 @pytest.mark.parametrize(
@@ -327,21 +357,27 @@ async def test_forbidden_deployment_has_no_button(monkeypatch) -> None:
     assert CONTINUE_NOTE not in turn.error.display_message
 
 
-async def test_successful_turn_has_no_button(monkeypatch) -> None:
+async def test_successful_turn_has_no_button(monkeypatch, use_custom_fields) -> None:
     _patch_chain(monkeypatch, None, tool_messages=[_TOOL_CALL, _TOOL_RESPONSE])
 
     turn = await _run_turn(stream=True)
 
     assert turn.error is None
     assert not _has_continue_button(turn.form_schema)
+    assert _toggle(turn, use_custom_fields=use_custom_fields) is False
+    if use_custom_fields:
+        assert turn.form_schema is None
 
 
-async def test_successful_turn_without_deep_research_has_no_form_schema(monkeypatch) -> None:
+async def test_successful_turn_without_deep_research_has_no_form_schema(
+    monkeypatch, use_custom_fields
+) -> None:
     _patch_chain(monkeypatch, None)
 
     turn = await _run_turn(stream=True, deep_research_available=False)
 
     assert turn.form_schema is None
+    assert turn.configuration is None
 
 
 async def test_rate_limit_after_a_tool_call_with_an_error_response_carries_the_button(

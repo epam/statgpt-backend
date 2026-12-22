@@ -204,26 +204,38 @@ The final report SHALL be appended to the user's answer verbatim, content and at
 - **THEN** the user sees the report exactly as sent, the agent writes nothing after it, and the state holds no session
 
 ### Requirement: Toggle reflects the next turn
-Each assistant message SHALL carry a `custom_content.form_schema` whose `deep_research` control holds the value the toggle should have on the next request, as the static configuration schema cannot hold it. The control SHALL be emitted only when Deep Research is available to the caller; without it, a message has a `form_schema` only when it carries another control, such as the "Continue" button (see `chat-error-handling`).
+Each assistant message SHALL carry the value the toggle should have on the next request, as the static configuration schema cannot hold it, and only when Deep Research is available to the caller. With `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` on, it SHALL be sent only as `custom_fields.configuration` = `{"deep_research": <bool>}`. With it off (the default, for DIAL Chat releases without epam/ai-dial-chat#10077), it SHALL be sent only as a `deep_research` control in `custom_content.form_schema`.
 
 #### Scenario: Control absent
-- **WHEN** an assistant message carries no `deep_research` control
+- **WHEN** an assistant message carries no `deep_research` control, with `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` off
 - **THEN** the frontend falls back to the configuration default, off
+
+#### Scenario: Custom fields value absent
+- **WHEN** an assistant message carries no `deep_research` key in `custom_fields.configuration`, with `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` on
+- **THEN** the frontend keeps the toggle at the user's current selection
+
+#### Scenario: Value in custom fields
+- **WHEN** a streamed turn completes on a channel where Deep Research is available, with `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` on
+- **THEN** its message carries `custom_fields.configuration` with `deep_research` and no `form_schema`
+
+#### Scenario: Value in the form schema
+- **WHEN** a streamed turn completes on a channel where Deep Research is available, with `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` off
+- **THEN** its message carries a `form_schema` with the `deep_research` control and no `custom_fields.configuration`
 
 #### Scenario: Deep Research unavailable
 - **WHEN** a streamed turn runs a data query and then fails with a rate limit, on a channel where Deep Research is unavailable to the caller
-- **THEN** its `form_schema` has the "Continue" button and no `deep_research` control
+- **THEN** its message has no `custom_fields.configuration`, and its `form_schema` has the "Continue" button and no `deep_research` property
 
 ### Requirement: Toggle value for the next turn
-The `deep_research` control's value SHALL be false on the turn that delivered the final report or on which the query check rejected the query; true while a session is in progress; otherwise the user's current selection.
+The toggle value SHALL be false on the turn that delivered the final report or on which the query check rejected the query; true while a session is in progress; otherwise the user's current selection.
 
 #### Scenario: Report delivered
 - **WHEN** a turn delivers the final report
-- **THEN** its form schema sets the toggle to false, so the follow-up goes to the normal agent
+- **THEN** it sets the toggle value to false, so the follow-up goes to the normal agent
 
 #### Scenario: Clarification pending
 - **WHEN** a turn ends with a clarifying question
-- **THEN** its form schema keeps the toggle on
+- **THEN** it keeps the toggle value true
 
 ### Requirement: Report and its sources stay in the agent's history
 The report SHALL stay in the agent's history as the tool response of the call that delivered it, followed by a citations note listing, for each distinct citation tag of the report, its id, the title of the cited source and the quoted passage (each left out when the annotation has none), so the agent can answer follow-up questions about the sources. The user SHALL NOT see the note.
@@ -311,11 +323,11 @@ If Deep Research sent a state before failing, the failed turn SHALL be kept in t
 - **THEN** the agent resumes the session through the resume tool
 
 ### Requirement: Continue button after a deployment failure
-A streamed turn that ends with a Deep Research deployment failure SHALL carry the same "Continue" button as a rate-limited turn (see `chat-error-handling`), next to the `deep_research` control. It SHALL carry the button whether or not a session was kept, because the failed call and its error stay in the history for the next turn. A non-streaming turn SHALL NOT carry the button.
+A streamed turn that ends with a Deep Research deployment failure SHALL carry the same "Continue" button as a rate-limited turn (see `chat-error-handling`), along with the toggle value. It SHALL carry the button whether or not a session was kept, because the failed call and its error stay in the history for the next turn. A non-streaming turn SHALL NOT carry the button.
 
 #### Scenario: Failure with a session kept
 - **WHEN** Deep Research sends a state and then fails during the stream of a streamed turn
-- **THEN** the response carries a `form_schema` with the "Continue" button and the `deep_research` control on, then the DIAL error
+- **THEN** the response carries a `form_schema` with the "Continue" button and the toggle value true, then the DIAL error
 
 #### Scenario: Failure with no session
 - **WHEN** the Deep Research deployment cannot be reached on the first call of a session, in a streamed turn

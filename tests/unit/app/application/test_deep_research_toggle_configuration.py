@@ -1,9 +1,8 @@
-"""Tests for the per-message Deep Research toggle form schema (#683).
+"""Tests for the per-message Deep Research toggle value (#683, #865).
 
 Once Deep Research delivers its final report the session is dropped, but the "Deep research"
 toggle in the DIAL Chat UI stays armed because the deployment `configuration` schema is static per
-deployment. To disarm it without extra user interaction, every assistant turn emits a
-`custom_content.form_schema` whose `deep_research` control carries — via `const` — the value the
+deployment. To disarm it without extra user interaction, every assistant turn sends the value the
 toggle should hold on the next request:
 
 - report delivered this turn  -> off (disarm, so the follow-up hits the normal, cheap agent);
@@ -11,16 +10,21 @@ toggle should hold on the next request:
 - run still in progress        -> on  (clarification / plan turns keep the toggle armed);
 - otherwise                    -> mirror the user's current selection (stays re-armable).
 
-These tests pin the schema shape and that deterministic resolution.
+With `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` the value goes to `custom_fields.configuration` and the
+`form_schema` carries only the "Continue" button. Without it, the value is a `deep_research`
+control in the `form_schema`, which older DIAL Chat releases read.
 """
 
 from unittest.mock import AsyncMock, MagicMock
+
+import pytest
 
 from statgpt.app.application.channel_completion import ChannelCompletion
 from statgpt.app.config import StateVarsConfig
 from statgpt.app.schemas import DeepResearchSession, DeepResearchTurn
 from statgpt.app.schemas.dial_app_configuration import StatGPTConfiguration
-from statgpt.app.services.chat_facade import build_message_form_schema
+from statgpt.app.services.chat_facade import build_message_configuration, build_message_form_schema
+from statgpt.app.settings.dial_app import dial_app_settings
 
 
 def _session_state(*turns: DeepResearchTurn) -> dict:
@@ -31,12 +35,28 @@ def _session_state(*turns: DeepResearchTurn) -> dict:
     }
 
 
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ form schema shape ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+@pytest.fixture
+def custom_fields_configuration(monkeypatch) -> None:
+    monkeypatch.setattr(dial_app_settings, "dial_use_custom_fields_configuration", True)
 
 
-def test_form_schema_reuses_configuration_field_name_and_title() -> None:
-    """The control must reuse the configuration field's name and title so the frontend updates the
-    existing toggle rather than rendering a separate control."""
+@pytest.fixture
+def legacy_form_schema(monkeypatch) -> None:
+    monkeypatch.setattr(dial_app_settings, "dial_use_custom_fields_configuration", False)
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ payload shape ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+def test_configuration_carries_only_the_toggle() -> None:
+    """DIAL Chat merges the keys onto the user's configuration, so other fields are left out."""
+    assert build_message_configuration(deep_research=True) == {"deep_research": True}
+    assert build_message_configuration(deep_research=False) == {"deep_research": False}
+
+
+def test_legacy_form_schema_reuses_configuration_field_name_and_title() -> None:
+    """Older DIAL Chat releases update the existing toggle only when the control reuses the
+    configuration field's name and title."""
     schema = build_message_form_schema(deep_research=True, continue_button=False)
 
     prop = schema["properties"]["deep_research"]
@@ -45,22 +65,16 @@ def test_form_schema_reuses_configuration_field_name_and_title() -> None:
     assert prop["dial:widget"] == "buttons"
 
 
-def test_form_schema_carries_on_value_via_const() -> None:
-    schema = build_message_form_schema(deep_research=True, continue_button=False)
+@pytest.mark.parametrize("value", [True, False])
+def test_legacy_form_schema_carries_the_value_via_const(value: bool) -> None:
+    schema = build_message_form_schema(deep_research=value, continue_button=False)
 
     options = schema["properties"]["deep_research"]["oneOf"]
-    assert [opt["const"] for opt in options] == [True]
+    assert [opt["const"] for opt in options] == [value]
 
 
-def test_form_schema_carries_off_value_via_const() -> None:
-    schema = build_message_form_schema(deep_research=False, continue_button=False)
-
-    options = schema["properties"]["deep_research"]["oneOf"]
-    assert [opt["const"] for opt in options] == [False]
-
-
-def test_toggle_only_schema_is_unchanged() -> None:
-    """The toggle-only schema stays exactly what the frontend has been getting (#683)."""
+def test_legacy_toggle_only_schema_is_unchanged() -> None:
+    """The toggle-only schema stays exactly what older DIAL Chat releases have been getting (#683)."""
     schema = build_message_form_schema(deep_research=True, continue_button=False)
 
     assert schema == {
@@ -115,7 +129,7 @@ def test_button_only_schema() -> None:
     }
 
 
-def test_toggle_and_button_share_one_schema() -> None:
+def test_legacy_toggle_and_button_share_one_schema() -> None:
     schema = build_message_form_schema(deep_research=False, continue_button=True)
 
     assert list(schema["properties"]) == ["deep_research", "button"]
@@ -185,36 +199,99 @@ def _service(*, available: bool) -> MagicMock:
     return service
 
 
-async def test_emits_form_schema_when_available() -> None:
+async def _emit(
+    *, available: bool, state: dict, deep_research: bool, continue_button: bool
+) -> MagicMock:
     choice = MagicMock()
-    state = _session_state(DeepResearchTurn(user_message="q", assistant_content="a"))
-
-    await ChannelCompletion._emit_form_schema(
-        _service(available=True),
+    await ChannelCompletion._emit_turn_end_controls(
+        _service(available=available),
         auth_context=MagicMock(),
         state=state,
-        configuration=StatGPTConfiguration(deep_research=True),
+        configuration=StatGPTConfiguration(deep_research=deep_research),
         choice=choice,
-        continue_button=False,
+        continue_button=continue_button,
+    )
+    return choice
+
+
+@pytest.mark.usefixtures("legacy_form_schema")
+async def test_legacy_sends_toggle_in_form_schema() -> None:
+    state = _session_state(DeepResearchTurn(user_message="q", assistant_content="a"))
+
+    choice = await _emit(available=True, state=state, deep_research=True, continue_button=False)
+
+    choice.set_configuration.assert_not_called()
+    choice.set_form_schema.assert_called_once_with(
+        build_message_form_schema(deep_research=True, continue_button=False)
     )
 
-    choice.set_form_schema.assert_called_once()
-    emitted = choice.set_form_schema.call_args.args[0]
-    assert emitted["properties"]["deep_research"]["oneOf"][0]["const"] is True
+
+@pytest.mark.usefixtures("legacy_form_schema")
+async def test_legacy_toggle_and_button_are_sent_together() -> None:
+    choice = await _emit(available=True, state={}, deep_research=False, continue_button=True)
+
+    choice.set_configuration.assert_not_called()
+    choice.set_form_schema.assert_called_once_with(
+        build_message_form_schema(deep_research=False, continue_button=True)
+    )
 
 
-async def test_skips_emission_when_deep_research_unavailable() -> None:
+@pytest.mark.usefixtures("custom_fields_configuration")
+async def test_sends_toggle_in_configuration_and_no_form_schema() -> None:
+    state = _session_state(DeepResearchTurn(user_message="q", assistant_content="a"))
+
+    choice = await _emit(available=True, state=state, deep_research=True, continue_button=False)
+
+    choice.set_configuration.assert_called_once_with({"deep_research": True})
+    choice.set_form_schema.assert_not_called()
+
+
+@pytest.mark.usefixtures("custom_fields_configuration")
+async def test_report_delivered_sends_toggle_off() -> None:
+    state = {StateVarsConfig.DEEP_RESEARCH_REPORT_DELIVERED: True}
+
+    choice = await _emit(available=True, state=state, deep_research=True, continue_button=False)
+
+    choice.set_configuration.assert_called_once_with({"deep_research": False})
+
+
+@pytest.mark.usefixtures("custom_fields_configuration")
+async def test_button_travels_in_form_schema_next_to_the_configuration() -> None:
+    choice = await _emit(available=True, state={}, deep_research=False, continue_button=True)
+
+    choice.set_configuration.assert_called_once_with({"deep_research": False})
+    choice.set_form_schema.assert_called_once_with(
+        build_message_form_schema(deep_research=None, continue_button=True)
+    )
+
+
+@pytest.mark.parametrize("use_custom_fields", [False, True])
+async def test_skips_emission_when_deep_research_unavailable(
+    monkeypatch, use_custom_fields: bool
+) -> None:
     """No toggle exists in the UI when Deep Research is unavailable, so without the "Continue"
     button nothing is emitted."""
-    choice = MagicMock()
-
-    await ChannelCompletion._emit_form_schema(
-        _service(available=False),
-        auth_context=MagicMock(),
-        state={},
-        configuration=StatGPTConfiguration(deep_research=False),
-        choice=choice,
-        continue_button=False,
+    monkeypatch.setattr(
+        dial_app_settings, "dial_use_custom_fields_configuration", use_custom_fields
     )
 
+    choice = await _emit(available=False, state={}, deep_research=False, continue_button=False)
+
+    choice.set_configuration.assert_not_called()
     choice.set_form_schema.assert_not_called()
+
+
+@pytest.mark.parametrize("use_custom_fields", [False, True])
+async def test_button_only_when_deep_research_unavailable(
+    monkeypatch, use_custom_fields: bool
+) -> None:
+    monkeypatch.setattr(
+        dial_app_settings, "dial_use_custom_fields_configuration", use_custom_fields
+    )
+
+    choice = await _emit(available=False, state={}, deep_research=False, continue_button=True)
+
+    choice.set_configuration.assert_not_called()
+    choice.set_form_schema.assert_called_once_with(
+        build_message_form_schema(deep_research=None, continue_button=True)
+    )

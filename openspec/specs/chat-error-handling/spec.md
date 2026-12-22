@@ -83,15 +83,19 @@ A streamed turn that ends with a rate-limit DIAL error and has something to cont
 - **THEN** the button's `dial:widgetOptions` has `isErrorAction` = `true`, and no other button has it
 
 ### Requirement: The Continue button doesn't depend on Deep Research
-The "Continue" button SHALL NOT depend on Deep Research: where Deep Research is unavailable to the caller, the `form_schema` SHALL hold only the button; where the Deep Research toggle is shown, the same `form_schema` SHALL keep the `deep_research` control next to the button.
+The "Continue" button SHALL NOT depend on Deep Research: where Deep Research is unavailable to the caller, the `form_schema` SHALL hold only the button. Where the Deep Research toggle is shown, the toggle value SHALL travel with the button: in the same `form_schema` with `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` off, or in the message's `custom_fields.configuration` with it on (see `deep-research`).
 
 #### Scenario: Button and Deep Research toggle together
-- **WHEN** a streamed turn on a channel with Deep Research available runs a data query and then fails with a rate limit
+- **WHEN** a streamed turn on a channel with Deep Research available runs a data query and then fails with a rate limit, with `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` off
 - **THEN** its `form_schema` has both the `deep_research` control and the "Continue" button
+
+#### Scenario: Button with the toggle in custom fields
+- **WHEN** a streamed turn on a channel with Deep Research available runs a data query and then fails with a rate limit, with `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` on
+- **THEN** its `form_schema` has only the "Continue" button, and its `custom_fields.configuration` has `deep_research`
 
 #### Scenario: Channel without Deep Research
 - **WHEN** a streamed turn runs a data query and then fails with a rate limit, on a channel with no `deep_research` tool
-- **THEN** its `form_schema` has the "Continue" button and no `deep_research` control
+- **THEN** its `form_schema` has the "Continue" button and no `deep_research` control, and the message has no `custom_fields.configuration`
 
 ### Requirement: No Continue button elsewhere
 A non-streaming turn SHALL NOT carry the "Continue" button, as its response is only the error. A turn that succeeds, or ends with an error other than a rate limit or a Deep Research deployment failure (see `deep-research`), SHALL NOT carry it either. A rate-limited turn with nothing to continue SHALL NOT carry it: "Try again" repeats no tool work there.
