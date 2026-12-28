@@ -48,6 +48,17 @@ class DialAppSettings(BaseSettings):
         ),
     )
 
+    dial_send_configuration_in_custom_fields: bool = Field(
+        default=False,
+        alias="DIAL_SEND_CONFIGURATION_IN_CUSTOM_FIELDS",
+        description=(
+            "Send per-message configuration values for the next turn in the assistant message's "
+            "`custom_fields.configuration`, as DIAL Chat releases with epam/ai-dial-chat#10077 "
+            "expect. When off, they are sent as controls in `custom_content.form_schema`, which "
+            "older DIAL Chat releases read. Currently affects the 'Deep research' toggle."
+        ),
+    )
+
     enable_dev_commands: bool = Field(
         default=False, alias="ENABLE_DEV_COMMANDS", description="Enable development commands"
     )
