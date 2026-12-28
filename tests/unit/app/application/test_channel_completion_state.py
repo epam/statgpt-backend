@@ -231,8 +231,10 @@ def _has_continue_button(form_schema: dict | None) -> bool:
 
 @pytest.fixture(params=[False, True], ids=["form-schema-toggle", "custom-fields-toggle"])
 def use_custom_fields(request, monkeypatch) -> bool:
-    """Run the test with both values of `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION`."""
-    monkeypatch.setattr(dial_app_settings, "dial_use_custom_fields_configuration", request.param)
+    """Run the test with both values of `DIAL_SEND_CONFIGURATION_IN_CUSTOM_FIELDS`."""
+    monkeypatch.setattr(
+        dial_app_settings, "dial_send_configuration_in_custom_fields", request.param
+    )
     return request.param
 
 

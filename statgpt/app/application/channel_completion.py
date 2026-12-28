@@ -321,7 +321,7 @@ class ChannelCompletion(ChatCompletion):
         """Send the "Deep research" toggle value for the next turn, where Deep Research is
         available, and the "Continue" button.
 
-        With `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` the toggle value goes to the message's
+        With `DIAL_SEND_CONFIGURATION_IN_CUSTOM_FIELDS` the toggle value goes to the message's
         `custom_fields.configuration` and the form schema holds only the button. Otherwise both
         share the form schema, as older DIAL Chat releases read the toggle from it; the SDK allows
         one form schema per choice.
@@ -330,7 +330,7 @@ class ChannelCompletion(ChatCompletion):
         if await service.channel_config.is_deep_research_available_for(auth_context):
             deep_research = cls._resolve_deep_research_toggle(state, configuration)
 
-        use_custom_fields = dial_app_settings.dial_use_custom_fields_configuration
+        use_custom_fields = dial_app_settings.dial_send_configuration_in_custom_fields
         if use_custom_fields and deep_research is not None:
             choice.set_configuration(build_message_configuration(deep_research=deep_research))
 

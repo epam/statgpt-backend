@@ -204,22 +204,22 @@ The final report SHALL be appended to the user's answer verbatim, content and at
 - **THEN** the user sees the report exactly as sent, the agent writes nothing after it, and the state holds no session
 
 ### Requirement: Toggle reflects the next turn
-Each assistant message SHALL carry the value the toggle should have on the next request, as the static configuration schema cannot hold it, and only when Deep Research is available to the caller. With `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` on, it SHALL be sent only as `custom_fields.configuration` = `{"deep_research": <bool>}`. With it off (the default, for DIAL Chat releases without epam/ai-dial-chat#10077), it SHALL be sent only as a `deep_research` control in `custom_content.form_schema`.
+Each assistant message SHALL carry the value the toggle should have on the next request, as the static configuration schema cannot hold it, and only when Deep Research is available to the caller. With `DIAL_SEND_CONFIGURATION_IN_CUSTOM_FIELDS` on, it SHALL be sent only as `custom_fields.configuration` = `{"deep_research": <bool>}`. With it off (the default, for DIAL Chat releases without epam/ai-dial-chat#10077), it SHALL be sent only as a `deep_research` control in `custom_content.form_schema`.
 
 #### Scenario: Control absent
-- **WHEN** an assistant message carries no `deep_research` control, with `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` off
+- **WHEN** an assistant message carries no `deep_research` control, with `DIAL_SEND_CONFIGURATION_IN_CUSTOM_FIELDS` off
 - **THEN** the frontend falls back to the configuration default, off
 
 #### Scenario: Custom fields value absent
-- **WHEN** an assistant message carries no `deep_research` key in `custom_fields.configuration`, with `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` on
+- **WHEN** an assistant message carries no `deep_research` key in `custom_fields.configuration`, with `DIAL_SEND_CONFIGURATION_IN_CUSTOM_FIELDS` on
 - **THEN** the frontend keeps the toggle at the user's current selection
 
 #### Scenario: Value in custom fields
-- **WHEN** a streamed turn completes on a channel where Deep Research is available, with `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` on
+- **WHEN** a streamed turn completes on a channel where Deep Research is available, with `DIAL_SEND_CONFIGURATION_IN_CUSTOM_FIELDS` on
 - **THEN** its message carries `custom_fields.configuration` with `deep_research` and no `form_schema`
 
 #### Scenario: Value in the form schema
-- **WHEN** a streamed turn completes on a channel where Deep Research is available, with `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` off
+- **WHEN** a streamed turn completes on a channel where Deep Research is available, with `DIAL_SEND_CONFIGURATION_IN_CUSTOM_FIELDS` off
 - **THEN** its message carries a `form_schema` with the `deep_research` control and no `custom_fields.configuration`
 
 #### Scenario: Deep Research unavailable

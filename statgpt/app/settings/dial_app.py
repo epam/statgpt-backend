@@ -48,14 +48,14 @@ class DialAppSettings(BaseSettings):
         ),
     )
 
-    dial_use_custom_fields_configuration: bool = Field(
+    dial_send_configuration_in_custom_fields: bool = Field(
         default=False,
-        alias="DIAL_USE_CUSTOM_FIELDS_CONFIGURATION",
+        alias="DIAL_SEND_CONFIGURATION_IN_CUSTOM_FIELDS",
         description=(
-            "Send the per-message 'Deep research' toggle value in the assistant message's "
+            "Send per-message configuration values for the next turn in the assistant message's "
             "`custom_fields.configuration`, as DIAL Chat releases with epam/ai-dial-chat#10077 "
-            "expect. When off, it is sent as a `deep_research` control in `form_schema`, which "
-            "older DIAL Chat releases read."
+            "expect. When off, they are sent as controls in `custom_content.form_schema`, which "
+            "older DIAL Chat releases read. Currently affects the 'Deep research' toggle."
         ),
     )
 

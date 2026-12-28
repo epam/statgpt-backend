@@ -85,7 +85,7 @@ def build_message_form_schema(
     """Build the per-message ``custom_content.form_schema``, or ``None`` if it would be empty.
 
     ``deep_research`` is the legacy toggle control for DIAL Chat releases that read it from the
-    form schema (see ``DIAL_USE_CUSTOM_FIELDS_CONFIGURATION``): the value the "Deep research" toggle
+    form schema (see ``DIAL_SEND_CONFIGURATION_IN_CUSTOM_FIELDS``): the value the "Deep research" toggle
     should have on the next request, or ``None`` to leave the control out. The control reuses the
     configuration field's name and title and carries that value via ``const``.
 

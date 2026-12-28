@@ -10,7 +10,7 @@ toggle should hold on the next request:
 - run still in progress        -> on  (clarification / plan turns keep the toggle armed);
 - otherwise                    -> mirror the user's current selection (stays re-armable).
 
-With `DIAL_USE_CUSTOM_FIELDS_CONFIGURATION` the value goes to `custom_fields.configuration` and the
+With `DIAL_SEND_CONFIGURATION_IN_CUSTOM_FIELDS` the value goes to `custom_fields.configuration` and the
 `form_schema` carries only the "Continue" button. Without it, the value is a `deep_research`
 control in the `form_schema`, which older DIAL Chat releases read.
 """
@@ -37,12 +37,12 @@ def _session_state(*turns: DeepResearchTurn) -> dict:
 
 @pytest.fixture
 def custom_fields_configuration(monkeypatch) -> None:
-    monkeypatch.setattr(dial_app_settings, "dial_use_custom_fields_configuration", True)
+    monkeypatch.setattr(dial_app_settings, "dial_send_configuration_in_custom_fields", True)
 
 
 @pytest.fixture
 def legacy_form_schema(monkeypatch) -> None:
-    monkeypatch.setattr(dial_app_settings, "dial_use_custom_fields_configuration", False)
+    monkeypatch.setattr(dial_app_settings, "dial_send_configuration_in_custom_fields", False)
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ payload shape ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -272,7 +272,7 @@ async def test_skips_emission_when_deep_research_unavailable(
     """No toggle exists in the UI when Deep Research is unavailable, so without the "Continue"
     button nothing is emitted."""
     monkeypatch.setattr(
-        dial_app_settings, "dial_use_custom_fields_configuration", use_custom_fields
+        dial_app_settings, "dial_send_configuration_in_custom_fields", use_custom_fields
     )
 
     choice = await _emit(available=False, state={}, deep_research=False, continue_button=False)
@@ -286,7 +286,7 @@ async def test_button_only_when_deep_research_unavailable(
     monkeypatch, use_custom_fields: bool
 ) -> None:
     monkeypatch.setattr(
-        dial_app_settings, "dial_use_custom_fields_configuration", use_custom_fields
+        dial_app_settings, "dial_send_configuration_in_custom_fields", use_custom_fields
     )
 
     choice = await _emit(available=False, state={}, deep_research=False, continue_button=True)
