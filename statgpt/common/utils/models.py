@@ -77,7 +77,7 @@ def get_embeddings_model(
         api_key = SecretStr(api_key)
     params = dict(
         azure_endpoint=azure_endpoint,
-        azure_deployment=model_config.deployment.value,
+        azure_deployment=model_config.deployment.deployment_id,
         api_version=model_config.api_version,
         max_retries=10,
         api_key=api_key,  # since we use SecretStr, it won't be logged
