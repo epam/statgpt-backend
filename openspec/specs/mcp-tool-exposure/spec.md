@@ -185,10 +185,14 @@ The SDMX query app tool SHALL forward a request built by the MCP App widget to t
 - **THEN** the result's text block is the 404 body and its structured content has `statusCode` = 404
 
 ### Requirement: SDMX query app input rules
-`path` SHALL start with a single `/` and SHALL contain no scheme or host (a `//` prefix or `://` anywhere is rejected), so the request can reach only the configured host. A `body` SHALL be rejected with `GET` rather than silently ignored. These rules SHALL be enforced during argument validation, so a rejected call returns a field-specific `Invalid arguments` tool error and sends no request.
+`path` SHALL start with a single `/` and SHALL contain no scheme or host (a `//` prefix or `://` anywhere is rejected), so the request can reach only the configured host. The part of `path` before `?` or `#` SHALL contain no `.` or `..` segment, also when percent-encoded (even repeatedly), separated by `\` or followed by `;` parameters, so neither the HTTP client nor the backend can resolve the request outside the configured base URL. A `body` SHALL be rejected with `GET` rather than silently ignored. These rules SHALL be enforced during argument validation, so a rejected call returns a field-specific `Invalid arguments` tool error and sends no request.
 
 #### Scenario: Absolute URL in path
 - **WHEN** the widget calls `sdmx_proxy` with `path` = `https://evil.example/data`
+- **THEN** the call returns an `Invalid arguments` tool error naming `path` and no request is sent
+
+#### Scenario: Traversal out of the base URL
+- **WHEN** the widget calls `sdmx_proxy` with `path` = `/../../config` or `/%2e%2e/%2e%2e/config`
 - **THEN** the call returns an `Invalid arguments` tool error naming `path` and no request is sent
 
 #### Scenario: Body with GET

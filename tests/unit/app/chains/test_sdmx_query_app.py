@@ -12,7 +12,7 @@ def _args(**kwargs) -> SdmxQueryAppArgs:
 class TestPathValidation:
     """`SdmxQueryAppArgs.path` validation is the SSRF guard: the trusted base URL is
     prepended verbatim (no urljoin), so the only defense is rejecting any caller path
-    that could escape the configured host."""
+    that could escape the configured host or base path."""
 
     def test_simple_path_is_accepted(self):
         args = _args(path="/structure/dataflow/IMF.RES/ED/1.0.0")
@@ -51,12 +51,35 @@ class TestPathValidation:
     @pytest.mark.parametrize(
         "path",
         [
-            "/@malicious.com",
+            "/..",
+            "/../config",
+            "/../../config",
             "/a/../b",
+            "/./config",
+            "/data/..",
+            "/..?details=full",
+            "/%2e%2e/%2E%2E/config",
+            "/.%2e/config",
+            "/%252e%252e/config",  # double-encoded
+            "/path%2F..%2Fother",
+            "/..%2fconfig",
+            "/..\\..\\config",
+            "/..;/..;/config",
+        ],
+    )
+    def test_dot_segments_are_rejected(self, path: str):
+        with pytest.raises(ValidationError, match="'.' or '..' segments"):
+            _args(path=path)
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "/@malicious.com",
             "/structure/dataflow/IMF.RES/ED/1.0.0?details=full",
             "/data?startPeriod=2020&endPeriod=2024",
-            "/path%2F..%2Fother",
             "/a?next=//malicious.com",  # '//' only forbidden as a path prefix, not in a query string
+            "/data/A..B/C...D",  # dots inside a segment are not traversal
+            "/data?filter=../x",  # query strings are not path-resolved
         ],
     )
     def test_tricky_but_on_host_paths_are_allowed(self, path: str):

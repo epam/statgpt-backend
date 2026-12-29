@@ -1,6 +1,8 @@
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any, Literal
+from urllib.parse import unquote
 
 import httpx
 from pydantic import Field, field_validator, model_validator
@@ -18,6 +20,24 @@ _HTTP_TIMEOUT = httpx.Timeout(90.0, connect=45.0)
 # rebuilt per request. Entered as an async context manager in the app lifespan.
 sdmx_query_app_http_client = ManagedHttpClient(_HTTP_TIMEOUT)
 
+_DOT_SEGMENTS = frozenset({".", ".."})
+
+
+def _has_dot_segment(path: str) -> bool:
+    """Whether `path` has a `.` or `..` segment that the HTTP client or the backend could
+    resolve to leave the configured base path.
+
+    Only the part before `?`/`#` is checked: query strings are never path-normalized. The path
+    is percent-decoded until stable, because backends may decode `%2e`/`%2f` (even twice)
+    before resolving; `\\` is treated as a separator and `;` matrix parameters are dropped
+    (`..;x` resolves to `..` on servlet containers).
+    """
+    decoded = re.split(r"[?#]", path, maxsplit=1)[0]
+    while (unquoted := unquote(decoded)) != decoded:
+        decoded = unquoted
+    segments = decoded.replace("\\", "/").split("/")
+    return any(segment.split(";", 1)[0] in _DOT_SEGMENTS for segment in segments)
+
 
 class SdmxQueryAppArgs(ToolArgs):
     method: Literal["GET", "POST"] = Field(
@@ -27,7 +47,7 @@ class SdmxQueryAppArgs(ToolArgs):
     path: str = Field(
         description=(
             "Domain-less request path appended to the configured base URL, including any query"
-            " string. Must start with a single '/', e.g."
+            " string. Must start with a single '/' and have no '.' or '..' segments, e.g."
             " '/structure/dataflow/IMF.RES/ED/1.0.0?details=full'."
         ),
     )
@@ -52,6 +72,8 @@ class SdmxQueryAppArgs(ToolArgs):
         # configured host (the base URL is prepended verbatim, no urljoin).
         if path.startswith("//") or "://" in path:
             raise ValueError("`path` must be domain-less (no scheme or host).")
+        if _has_dot_segment(path):
+            raise ValueError("`path` must not contain '.' or '..' segments.")
         return path
 
     @model_validator(mode="after")
@@ -77,7 +99,8 @@ class SdmxQueryAppProxy:
     application or proxy).
 
     The caller provides only a domain-less path; the trusted base URL prefix comes from the
-    tool details, so the proxy can only reach the configured host (no SSRF surface). MCP-only:
+    tool details, so the proxy can only reach paths under the configured base URL (no SSRF
+    surface). MCP-only:
     the request is built and invoked by the MCP-App component, never by the Supreme Agent.
     """
 
