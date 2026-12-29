@@ -74,12 +74,33 @@ class TestPathValidation:
     @pytest.mark.parametrize(
         "path",
         [
+            "/config",
+            "/config/",
+            "/config?x=1",
+            "/api/v0/config",
+            "/CONFIG",
+            "/%63onfig",
+            "/%2563onfig",  # double-encoded
+            "/config;x=1",
+            "/api%2Fconfig",
+            "/api\\config",
+        ],
+    )
+    def test_config_endpoint_is_rejected(self, path: str):
+        with pytest.raises(ValidationError, match="configuration endpoint"):
+            _args(path=path)
+
+    @pytest.mark.parametrize(
+        "path",
+        [
             "/@malicious.com",
             "/structure/dataflow/IMF.RES/ED/1.0.0?details=full",
             "/data?startPeriod=2020&endPeriod=2024",
             "/a?next=//malicious.com",  # '//' only forbidden as a path prefix, not in a query string
             "/data/A..B/C...D",  # dots inside a segment are not traversal
             "/data?filter=../x",  # query strings are not path-resolved
+            "/structure/dataflow/A/configuration/1.0",  # only the exact `config` segment is blocked
+            "/data?config=1",
         ],
     )
     def test_tricky_but_on_host_paths_are_allowed(self, path: str):

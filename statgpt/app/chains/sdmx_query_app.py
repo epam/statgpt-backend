@@ -21,13 +21,16 @@ _HTTP_TIMEOUT = httpx.Timeout(90.0, connect=45.0)
 sdmx_query_app_http_client = ManagedHttpClient(_HTTP_TIMEOUT)
 
 _DOT_SEGMENTS = frozenset({".", ".."})
+# The SDMX proxy serves its full configuration (backend URLs, retry and rate-limit settings)
+# at `<api prefix>/config`. Blocked by segment so it stays unreachable even when the base URL
+# points at the proxy root, where no traversal is needed.
+_BLOCKED_SEGMENTS = frozenset({"config"})
 
 
-def _has_dot_segment(path: str) -> bool:
-    """Whether `path` has a `.` or `..` segment that the HTTP client or the backend could
-    resolve to leave the configured base path.
+def _path_segments(path: str) -> list[str]:
+    """The segments of `path` as the HTTP client or the backend could resolve them.
 
-    Only the part before `?`/`#` is checked: query strings are never path-normalized. The path
+    Only the part before `?`/`#` is used: query strings are never path-normalized. The path
     is percent-decoded until stable, because backends may decode `%2e`/`%2f` (even twice)
     before resolving; `\\` is treated as a separator and `;` matrix parameters are dropped
     (`..;x` resolves to `..` on servlet containers).
@@ -35,8 +38,7 @@ def _has_dot_segment(path: str) -> bool:
     decoded = re.split(r"[?#]", path, maxsplit=1)[0]
     while (unquoted := unquote(decoded)) != decoded:
         decoded = unquoted
-    segments = decoded.replace("\\", "/").split("/")
-    return any(segment.split(";", 1)[0] in _DOT_SEGMENTS for segment in segments)
+    return [segment.split(";", 1)[0] for segment in decoded.replace("\\", "/").split("/")]
 
 
 class SdmxQueryAppArgs(ToolArgs):
@@ -47,7 +49,8 @@ class SdmxQueryAppArgs(ToolArgs):
     path: str = Field(
         description=(
             "Domain-less request path appended to the configured base URL, including any query"
-            " string. Must start with a single '/' and have no '.' or '..' segments, e.g."
+            " string. Must start with a single '/', have no '.' or '..' segments and no"
+            " 'config' segment, e.g."
             " '/structure/dataflow/IMF.RES/ED/1.0.0?details=full'."
         ),
     )
@@ -72,8 +75,11 @@ class SdmxQueryAppArgs(ToolArgs):
         # configured host (the base URL is prepended verbatim, no urljoin).
         if path.startswith("//") or "://" in path:
             raise ValueError("`path` must be domain-less (no scheme or host).")
-        if _has_dot_segment(path):
+        segments = _path_segments(path)
+        if _DOT_SEGMENTS.intersection(segments):
             raise ValueError("`path` must not contain '.' or '..' segments.")
+        if _BLOCKED_SEGMENTS.intersection(segment.lower() for segment in segments):
+            raise ValueError("`path` must not target the backend configuration endpoint.")
         return path
 
     @model_validator(mode="after")
