@@ -74,6 +74,17 @@ class TestPathValidation:
     @pytest.mark.parametrize(
         "path",
         [
+            "/%25252e%25252e/x",  # triple-encoded
+            "/%" + "25" * 100_000 + "2e",  # rejected after a few passes, not decoded level by level
+        ],
+    )
+    def test_over_encoded_paths_are_rejected(self, path: str):
+        with pytest.raises(ValidationError, match="percent-encoded more than twice"):
+            _args(path=path)
+
+    @pytest.mark.parametrize(
+        "path",
+        [
             "/config",
             "/config/",
             "/config?x=1",

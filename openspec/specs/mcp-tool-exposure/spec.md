@@ -196,7 +196,7 @@ The SDMX query app tool SHALL forward a request built by the MCP App widget to t
 - **THEN** the call returns an `Invalid arguments` tool error and no request is sent
 
 ### Requirement: SDMX query app path stays under the base URL
-The part of `path` before `?` or `#` SHALL contain no `.` or `..` segment in any form the HTTP client or the backend could resolve, so the request cannot leave the configured base URL. Like the other input rules, this SHALL be enforced during argument validation.
+The part of `path` before `?` or `#` SHALL contain no `.` or `..` segment in any form the HTTP client or the backend could resolve, so the request cannot leave the configured base URL. A `path` percent-encoded more than twice SHALL be rejected rather than decoded further. Like the other input rules, this SHALL be enforced during argument validation.
 
 #### Scenario: Traversal out of the base URL
 - **WHEN** the widget calls `sdmx_proxy` with `path` = `/../../config`
@@ -204,6 +204,10 @@ The part of `path` before `?` or `#` SHALL contain no `.` or `..` segment in any
 
 #### Scenario: Encoded traversal
 - **WHEN** the widget calls `sdmx_proxy` with `path` = `/%2e%2e/%252e%252e/config`, `/..\..\config` or `/..;/..;/config`
+- **THEN** the call returns an `Invalid arguments` tool error naming `path` and no request is sent
+
+#### Scenario: Over-encoded path
+- **WHEN** the widget calls `sdmx_proxy` with `path` = `/%25252e%25252e/x`
 - **THEN** the call returns an `Invalid arguments` tool error naming `path` and no request is sent
 
 #### Scenario: Dots that are not segments

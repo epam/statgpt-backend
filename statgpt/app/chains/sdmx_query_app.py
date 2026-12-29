@@ -25,6 +25,8 @@ _DOT_SEGMENTS = frozenset({".", ".."})
 # at `<api prefix>/config`. Blocked by segment so it stays unreachable even when the base URL
 # points at the proxy root, where no traversal is needed.
 _BLOCKED_SEGMENTS = frozenset({"config"})
+# Each pass strips one encoding level, so decoding until stable is quadratic in the path length.
+_MAX_DECODE_PASSES = 3
 
 
 def _path_segments(path: str) -> list[str]:
@@ -32,12 +34,17 @@ def _path_segments(path: str) -> list[str]:
 
     Only the part before `?`/`#` is used: query strings are never path-normalized. The path
     is percent-decoded until stable, because backends may decode `%2e`/`%2f` (even twice)
-    before resolving; `\\` is treated as a separator and `;` matrix parameters are dropped
-    (`..;x` resolves to `..` on servlet containers).
+    before resolving; a path still changing after `_MAX_DECODE_PASSES` passes is rejected.
+    `\\` is treated as a separator and `;` matrix parameters are dropped (`..;x` resolves to
+    `..` on servlet containers).
     """
     decoded = re.split(r"[?#]", path, maxsplit=1)[0]
-    while (unquoted := unquote(decoded)) != decoded:
+    for _ in range(_MAX_DECODE_PASSES):
+        if (unquoted := unquote(decoded)) == decoded:
+            break
         decoded = unquoted
+    else:
+        raise ValueError("`path` must not be percent-encoded more than twice.")
     return [segment.split(";", 1)[0] for segment in decoded.replace("\\", "/").split("/")]
 
 
