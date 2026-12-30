@@ -1,6 +1,8 @@
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any, Literal
+from urllib.parse import unquote
 
 import httpx
 from pydantic import Field, field_validator, model_validator
@@ -18,6 +20,33 @@ _HTTP_TIMEOUT = httpx.Timeout(90.0, connect=45.0)
 # rebuilt per request. Entered as an async context manager in the app lifespan.
 sdmx_query_app_http_client = ManagedHttpClient(_HTTP_TIMEOUT)
 
+_DOT_SEGMENTS = frozenset({".", ".."})
+# The SDMX proxy serves its full configuration (backend URLs, retry and rate-limit settings)
+# at `<api prefix>/config`. Blocked by segment so it stays unreachable even when the base URL
+# points at the proxy root, where no traversal is needed.
+_BLOCKED_SEGMENTS = frozenset({"config"})
+# Each pass strips one encoding level, so decoding until stable is quadratic in the path length.
+_MAX_DECODE_PASSES = 3
+
+
+def _path_segments(path: str) -> list[str]:
+    """The segments of `path` as the HTTP client or the backend could resolve them.
+
+    Only the part before `?`/`#` is used: query strings are never path-normalized. The path
+    is percent-decoded until stable, because backends may decode `%2e`/`%2f` (even twice)
+    before resolving; a path still changing after `_MAX_DECODE_PASSES` passes is rejected.
+    `\\` is treated as a separator and `;` matrix parameters are dropped (`..;x` resolves to
+    `..` on servlet containers).
+    """
+    decoded = re.split(r"[?#]", path, maxsplit=1)[0]
+    for _ in range(_MAX_DECODE_PASSES):
+        if (unquoted := unquote(decoded)) == decoded:
+            break
+        decoded = unquoted
+    else:
+        raise ValueError("`path` must not be percent-encoded more than twice.")
+    return [segment.split(";", 1)[0] for segment in decoded.replace("\\", "/").split("/")]
+
 
 class SdmxQueryAppArgs(ToolArgs):
     method: Literal["GET", "POST"] = Field(
@@ -27,7 +56,8 @@ class SdmxQueryAppArgs(ToolArgs):
     path: str = Field(
         description=(
             "Domain-less request path appended to the configured base URL, including any query"
-            " string. Must start with a single '/', e.g."
+            " string. Must start with a single '/', have no '.' or '..' segments and no"
+            " 'config' segment, e.g."
             " '/structure/dataflow/IMF.RES/ED/1.0.0?details=full'."
         ),
     )
@@ -52,6 +82,11 @@ class SdmxQueryAppArgs(ToolArgs):
         # configured host (the base URL is prepended verbatim, no urljoin).
         if path.startswith("//") or "://" in path:
             raise ValueError("`path` must be domain-less (no scheme or host).")
+        segments = _path_segments(path)
+        if _DOT_SEGMENTS.intersection(segments):
+            raise ValueError("`path` must not contain '.' or '..' segments.")
+        if _BLOCKED_SEGMENTS.intersection(segment.lower() for segment in segments):
+            raise ValueError("`path` must not target the backend configuration endpoint.")
         return path
 
     @model_validator(mode="after")
@@ -77,7 +112,8 @@ class SdmxQueryAppProxy:
     application or proxy).
 
     The caller provides only a domain-less path; the trusted base URL prefix comes from the
-    tool details, so the proxy can only reach the configured host (no SSRF surface). MCP-only:
+    tool details, so the proxy can only reach paths under the configured base URL (no SSRF
+    surface). MCP-only:
     the request is built and invoked by the MCP-App component, never by the Supreme Agent.
     """
 
