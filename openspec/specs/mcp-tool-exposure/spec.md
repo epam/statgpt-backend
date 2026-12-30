@@ -195,6 +195,36 @@ The SDMX query app tool SHALL forward a request built by the MCP App widget to t
 - **WHEN** the widget calls `sdmx_proxy` with `method` = `GET` and a `body`
 - **THEN** the call returns an `Invalid arguments` tool error and no request is sent
 
+### Requirement: SDMX query app path stays under the base URL
+The part of `path` before `?` or `#` SHALL contain no `.` or `..` segment in any form the HTTP client or the backend could resolve, so the request cannot leave the configured base URL. A `path` percent-encoded more than twice SHALL be rejected rather than decoded further. Like the other input rules, this SHALL be enforced during argument validation.
+
+#### Scenario: Traversal out of the base URL
+- **WHEN** the widget calls `sdmx_proxy` with `path` = `/../../config`
+- **THEN** the call returns an `Invalid arguments` tool error naming `path` and no request is sent
+
+#### Scenario: Encoded traversal
+- **WHEN** the widget calls `sdmx_proxy` with `path` = `/%2e%2e/%252e%252e/config`, `/..\..\config` or `/..;/..;/config`
+- **THEN** the call returns an `Invalid arguments` tool error naming `path` and no request is sent
+
+#### Scenario: Over-encoded path
+- **WHEN** the widget calls `sdmx_proxy` with `path` = `/%25252e%25252e/x`
+- **THEN** the call returns an `Invalid arguments` tool error naming `path` and no request is sent
+
+#### Scenario: Dots that are not segments
+- **WHEN** the widget calls `sdmx_proxy` with `path` = `/data/A..B?filter=../x`
+- **THEN** the request is forwarded
+
+### Requirement: SDMX query app blocks the configuration endpoint
+`path` SHALL be rejected during argument validation when, resolved the same way as for traversal checks, any segment before `?` or `#` equals `config` (case-insensitively), so the SDMX proxy configuration endpoint, which exposes internal backend URLs and retry and rate-limit settings, stays unreachable even when the base URL points at the proxy root.
+
+#### Scenario: Configuration endpoint under the base URL
+- **WHEN** the base URL is the SDMX proxy API root and the widget calls `sdmx_proxy` with `path` = `/config` or `/%63onfig`
+- **THEN** the call returns an `Invalid arguments` tool error naming `path` and no request is sent
+
+#### Scenario: Similar names are allowed
+- **WHEN** the widget calls `sdmx_proxy` with `path` = `/structure/dataflow/A/configuration/1.0?config=1`
+- **THEN** the request is forwarded
+
 ### Requirement: Datasets metadata app tool
 The datasets metadata app tool SHALL take no arguments and SHALL return, as structured content, the same channel datasets metadata payload as the `/metadata/datasets` service endpoint, computed for the caller's MCP auth context, so the MCP App widget gets dataset metadata inside the MCP flow while the model does not see the tool.
 
