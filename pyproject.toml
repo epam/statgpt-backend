@@ -62,7 +62,7 @@ dependencies = [
     'setuptools (>=84.2.1,<85.0.0)',             # Security floor: CVE-2026-59890, GHSA-xmj3-9gf7-h52w
     'babel (>=2.17.0,<3.0.0)',                   # Internationalization
     'aiofiles (>=25.1.0,<26.0.0)',               # Async file operations
-    'pyarrow (>=23.0.1,<24.0.0)',                # Parquet support for import/export
+    'pyarrow (>=26.0.1,<27.0.0)',                # Parquet support for import/export
 ]
 
 [project.optional-dependencies]
